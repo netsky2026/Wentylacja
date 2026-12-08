@@ -106,7 +106,7 @@ docker compose restart backend >/dev/null
 
 ( crontab -l 2>/dev/null | grep -v wentylacja-backup ; \
   echo "0 3 * * * mkdir -p /opt/backup && cd $(pwd) && docker compose exec -T mongo mongodump --archive --gzip > /opt/backup/wentylacja-\$(date +\%F).gz # wentylacja-backup" ; \
-  echo "0 4 * * 1 cd $(pwd) && docker compose restart mosquitto # wentylacja-backup" ; \
+  echo "0 4 * * 1 bash $(pwd)/refresh-cert.sh # wentylacja-backup" ; \
   echo "0 5 * * * find /opt/backup -name 'wentylacja-*.gz' -mtime +30 -delete # wentylacja-backup" ) | crontab -
 ok "Codzienna kopia bazy: /opt/backup (30 dni)"
 

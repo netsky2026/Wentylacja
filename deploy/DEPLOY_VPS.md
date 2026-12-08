@@ -127,7 +127,7 @@ crontab -e
 Dopisz linie:
 ```
 0 3 * * * cd /opt/wentylacja/deploy && docker compose exec -T mongo mongodump --archive --gzip > /opt/backup/wentylacja-$(date +\%F).gz
-0 4 * * 1 cd /opt/wentylacja/deploy && docker compose restart mosquitto
+0 4 * * 1 bash /opt/wentylacja/deploy/refresh-cert.sh
 ```
 (druga linia raz w tygodniu odświeża certyfikat TLS w brokerze)
 

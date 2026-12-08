@@ -166,3 +166,4 @@ Termostat z histerezą, auto-chłodzenie, ręczne rozmrażanie, alarm gdy temp >
 - Excel: arkusz „Podział na komory” (woda per komora, prąd: udział na komory z chowem; dla >2 dni liczony dziennie jak w karcie cyklu, zgodny z kartą chowu). Długie zakresy próbkowane (5/30 min).
 - Pobieranie plików w aplikacji (DownloadLink: blob / udostępnianie w PWA z fallbackiem) – nie wychodzi z aplikacji na telefonie.
 - Karta „Prąd chlewni” (aktualna moc + licznik) nad belką komór w zakładkach Komory i Dane.
+- Deploy: update.sh restartuje Mosquitto tylko przy zmianie jego konfiguracji; cotygodniowy cron używa refresh-cert.sh (kopiuje cert + SIGHUP, bez rozłączania PLC); update.sh sam podmienia stary wpis crona.
