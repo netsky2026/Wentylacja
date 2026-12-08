@@ -48,10 +48,10 @@ const PlantTile = ({ plant, t }) => {
     <div className="panel panel-pad" data-testid="plant-tile">
       <div className="font-head" style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>{t.plant}</div>
       <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
-        <Cell icon={<Zap size={11} />} label={t.power} value={plant.power_kw?.toFixed(2)} unit="kW"
-          sub={`${t.total}: ${plant.power_kwh?.toFixed(1)} kWh`} testid="plant-power" />
-        <Cell icon={<Droplet size={11} />} label={t.water} value={plant.water_lpm?.toFixed(1)} unit="l/min"
-          sub={`${t.total}: ${(plant.water_total_l / 1000).toFixed(2)} m³`} testid="plant-water" />
+        <Cell icon={<Zap size={11} />} label={t.power} value={plant.power_kw?.toFixed(2).replace(".", ",")} unit="kW"
+          sub={`${t.total}: ${plant.power_kwh?.toFixed(1).replace(".", ",")} kWh`} testid="plant-power" />
+        <Cell icon={<Droplet size={11} />} label={t.water} value={plant.water_lpm?.toFixed(1).replace(".", ",")} unit="l/min"
+          sub={`${t.total}: ${(plant.water_total_l / 1000).toFixed(2).replace(".", ",")} m³`} testid="plant-water" />
       </div>
     </div>
   );

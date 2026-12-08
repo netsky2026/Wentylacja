@@ -1,0 +1,44 @@
+{
+  "summary": "Iteration 39: tested per-chamber split (/power 'chambers'), the new xlsx sheets ('Podział na komory', 'Prąd chlewni', usage-range 'Prąd – <komora> (udział 1/N)'), downsampling of long exports, time_window when only end is given, and the in-app DownloadLink on a 390px mobile viewport. Backend: 32/34 pass, 2 skipped (no cycle in chamber 0). All 18 new iter39 tests pass. Every export is fast: the 49-day cycle xlsx takes about 0.4 s and the 30-day export under 1 s. Frontend: all 10 download buttons save a file with the right filename and the page URL does not change. The error toast shows on HTTP 500. chamber-switch-power sits ABOVE chamber-switch on both the Chambers and Data tabs and reads 'Prąd chlewni 2,9 kW · 195 kWh'. PlantPowerCard values use decimal commas. However, I found a real data-correctness bug in the per-chamber split for long ranges and cycles, and a silent failure in the PWA share path.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/devices/{id}/power, /power/xlsx, /history/xlsx ('Podział na komory' sheet) – chamber_split water", "issue": "If even one chamber-counter reading exists in the period, water_source becomes 'counter'; the daily fallback is used only when ALL chambers are None. The counters here cover only about 20 minutes (73 docs out of 7804), so the 49-day cycle Excel shows Komora 2 water = 0.004 m³, while the cycle card and /usage/range show about 1.52 m³ per chamber. Water also falls from 16.7 l at hours=47 (raw) to 2.0 l at hours=49 (5-min buckets). The counter is also noisy and goes down at times (1693.19 -> 1690.03 -> 1693.19). counter_delta adds up every positive step with no step cap, which overcounts when the data is raw.", "priority": "HIGH"},
+      {"endpoint": "power_summary kWh on downsampled ranges", "issue": "kWh for long ranges is integrated from bucket averages with a gap tolerance of bucket*90 s, and the result changes a lot with the bucketing. For cycle 6ada5cdca7c666760cd05180 the history/power xlsx says 94.55 kWh, but the cycle card and /usage/range (meter_daily) say 65.7 kWh. hours=744 gives 34.15 kWh. At the 2-day boundary, hours=47 gives 1.398 kWh and hours=49 gives 0.568 kWh. One sample in a 30-min bucket is counted as a full 30 min, and edge buckets are dropped. As a result the Excel 'Podział na komory' and 'Prąd chlewni' totals do not match the cycle card or the 'Zużycie w okresie' Excel. Suggestion: for full days use usage_between/meter_daily; otherwise compute kWh from raw rows in a Mongo aggregation, apart from the downsampled rows used for display.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "split_sheet notes", "issue": "Note text uses a dot decimal: 'Prąd chlewni 94.553 kWh podzielony…'. The rest of the Polish UI uses commas."},
+      {"endpoint": "chamber_split", "issue": "A chamber with fewer than 2 counter readings gets None while other chambers use counters, so the sources are mixed. There is no per-chamber fallback to daily usage."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DownloadLink (installed PWA / standalone path)", "issue": "If navigator.share rejects, the file is lost without any message: no a[download] fallback and no toast. Rejection happens with NotAllowedError when transient user activation has expired after the awaited axios fetch on slow exports, or when the file type cannot be shared. I reproduced this by emulating standalone mode with a rejecting share(): no download and no toast. Fix: catch the error, and if it is not AbortError, fall back to the blob a[download] path.", "selector": "[data-testid=csv-download] etc.", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Cycle card vs cycle Excel", "issue": "The cycle card shows water 1.53 m³ and power 65.72 kWh. The 'Podział na komory' sheet for the same cycle (csv-download with Chów + Excel) shows 0.004 m³ and 94.55 kWh. See the backend critical issues.", "affected_selectors": ["cycle-active", "csv-download"]}
+    ],
+    "design_issues": [
+      {"screen": "Chambers > cycle-active", "issues": ["Some decimals still use dots: 'Woda: 1.53 m³' and 'Prąd (cała chlewnia): 65.72 kWh' (active.kwh is raw). The next line uses commas ('65,72 kWh').", "Data > Cała chlewnia: 'Suma: 194.8 kWh' / '4.26 m³' use dot decimals."]},
+      {"screen": "PlantPowerCard / UsageExport", "issues": ["They still use native datetime-local inputs, which show US-style 'MM/DD/YYYY, hh:mm PM' in an en-US browser, not a 24h Polish picker."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration39_chamber_split_downloads.py", "/app/backend/tests/test_iteration38_plant_power_export.py", "/app/test_reports/pytest/pytest_iter39.xml"],
+  "action_items": [
+    "Fix chamber_split water: use counter deltas only when counters cover the period (or per chamber), otherwise use usage_between daily water. Make counter_delta robust to jitter (net delta with reset handling, or a step cap like METER_MAX_STEP).",
+    "Make the kWh in power_summary independent of downsampling (meter_daily for full days, or a raw aggregation), so the Excel split matches the cycle card and /usage/range.",
+    "DownloadLink: when navigator.share fails (anything except AbortError), fall back to a[download] or show a toast.",
+    "Use comma decimals in the split_sheet note, cycle-active water/kWh, and the Cała chlewnia sums."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 2444 lines; split the exports and power code into modules.",
+    "DownloadLink loading toast shows only '…' with no text label.",
+    "occupied_chambers: a cycle with end == None matches; this is fine. kwh share is rounded to 3 decimals, while usage_xlsx rounds to 2."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration39_chamber_split_downloads.py (new)", "/app/backend/tests/test_iteration38_plant_power_export.py (assertions updated for the new 'Podział na komory' sheet; kwh '<' changed to '<=' because sparse data made it flaky)"],
+  "success_rate": {"backend": "100% of the new tests pass (32/34 with 2 skips), but there are 2 HIGH data-correctness bugs", "frontend": "~90% (all downloads and layout pass; PWA share fallback missing)"},
+  "seed_data_creation": "None. The iter38 viewer fixture creates and deletes its own TEST user.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run pytest with -n 0. Active cycle: 6ada5cdca7c666760cd05180 (kowalski-a ch1, since 2026-10-21, 400 szt.). Chamber 0 has no cycles now, so 2 iter38 tests skip. plc_history has water_total_l only in the last ~20 min (73 docs), so the long-range water split is wrong. Compare /power?start=2026-10-21T00:00 with /usage/range?start=2026-10-21&end=today to check the fix. Cycle/compare downloads are under Chambers > K2 > cycle-history-toggle (cycle-export-*) and on the Data tab (range-*, chamber-compare-xlsx, farm-compare-xlsx). Techsheet is in Settings. To emulate standalone, override matchMedia, navigator.canShare and navigator.share with page.evaluate.",
+  "rca of the issue": "Water: chamber_split uses the daily fallback only when every chamber is None, so sparse or partial counters win over complete daily data. Power: kwh_between on downsampled rows counts every bucket containing a sample as fully powered for the whole bucket (gap tolerance up to 45 min) and drops edge buckets. So the totals depend on the bucket size, not on actual consumption. PWA: navigator.share(...).catch(() => {}) swallows every rejection, and the else branch with a[download] never runs."
+}

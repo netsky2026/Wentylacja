@@ -20,12 +20,12 @@ export const ChamberSwitch = ({ chambers, selected, setSelected, t, dev, plant }
   const many = chambers.length > 3;
   return (<>
     {plant?.power_kw != null && (
-      <div className="flex items-center justify-between font-head" data-testid="chamber-switch-power"
-        style={{ fontSize: 12, color: "var(--muted)", padding: "0 4px", marginBottom: 6 }}>
-        <span>{t.ppTitle}</span>
-        <span className="flex items-center gap-1" style={{ color: "var(--text)", fontWeight: 700, fontSize: 14 }}>
-          <Zap size={13} /> {plant.power_kw.toFixed(1).replace(".", ",")} kW
-          {plant.power_kwh != null && <span style={{ color: "var(--muted)", fontWeight: 500, fontSize: 11 }}> · {plant.power_kwh.toFixed(0)} kWh</span>}
+      <div className="panel flex items-center justify-between font-head mb-3" data-testid="chamber-switch-power" style={{ padding: "10px 16px" }}>
+        <span className="flex items-center gap-2" style={{ fontSize: 15, fontWeight: 600, color: "var(--muted)" }}><Zap size={18} /> {t.ppTitle}</span>
+        <span style={{ textAlign: "right", lineHeight: 1.1 }}>
+          <span style={{ color: "var(--text)", fontWeight: 700, fontSize: 26 }} data-testid="chamber-switch-power-kw">{plant.power_kw.toFixed(1).replace(".", ",")}</span>
+          <span style={{ color: "var(--muted)", fontSize: 14, fontWeight: 600 }}> kW</span>
+          {plant.power_kwh != null && <span style={{ display: "block", color: "var(--muted)", fontWeight: 500, fontSize: 12 }}>{t.total}: {plant.power_kwh.toFixed(0)} kWh</span>}
         </span>
       </div>
     )}

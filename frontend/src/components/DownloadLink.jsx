@@ -11,14 +11,15 @@ export const downloadFile = async (url) => {
     const name = nameFrom(res.headers["content-disposition"], url);
     const file = new File([res.data], name, { type: res.data.type });
     const standalone = window.matchMedia?.("(display-mode: standalone)").matches || window.navigator.standalone;
-    if (standalone && navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], title: name }).catch(() => {});
-    } else {
+    const save = () => {
       const href = URL.createObjectURL(file);
       const a = Object.assign(document.createElement("a"), { href, download: name });
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(href), 60_000);
-    }
+    };
+    if (standalone && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: name }).catch((e) => { if (e?.name !== "AbortError") save(); });
+    } else save();
     toast.dismiss(id);
   } catch (e) {
     toast.error("Nie udało się pobrać pliku", { id });

@@ -2191,23 +2191,30 @@ async def series(coll: str, match: dict, a: datetime, b: datetime, avg_f: tuple,
     return out
 
 
-def counter_delta(vals: list) -> Optional[float]:
+def counter_delta(vals: list, max_step: float = float("inf")) -> Optional[float]:
+    """Growth of a cumulative counter: ignores noisy dips, treats a drop below half as a meter reset."""
     vals = [v for v in vals if _num(v)]
     if len(vals) < 2:
         return None
-    return sum(d for d in (b - a for a, b in zip(vals, vals[1:])) if d > 0)
+    total, top = 0.0, vals[0]
+    for v in vals[1:]:
+        if v < top * 0.5:
+            top = v
+        elif v > top:
+            total += v - top if v - top <= max_step else 0
+            top = v
+    return total
 
 
 def kwh_between(rows: list, gap_s: int = 300) -> float:
     """Meter deltas when power_kwh is reported, otherwise integrate power_kw over time (longer gaps skipped)."""
+    meter = counter_delta([r.get("power_kwh") for r in rows], METER_MAX_STEP["power"])
+    if meter is not None:
+        return round(meter, 3)
     total, prev = 0.0, None
     for r in rows:
         if prev is not None:
-            a, b = prev.get("power_kwh"), r.get("power_kwh")
-            if _num(a) and _num(b):
-                d = b - a
-                total += d if 0 < d <= METER_MAX_STEP["power"] else 0
-            elif _num(prev.get("power_kw")):
+            if _num(prev.get("power_kw")):
                 dt = (datetime.fromisoformat(r["ts"]) - datetime.fromisoformat(prev["ts"])).total_seconds()
                 total += prev["power_kw"] * dt / 3600 if 0 < dt <= gap_s else 0
         prev = r
@@ -2227,31 +2234,59 @@ async def occupied_chambers(device_id: str, day_a: str, day_b: str) -> list:
     return occ or list(range(n))
 
 
+LONG_RANGE = timedelta(days=2)
+
+
+def day_span(a: datetime, b: datetime) -> tuple:
+    return a.astimezone(PL_TZ).date().isoformat(), (b - timedelta(seconds=1)).astimezone(PL_TZ).date().isoformat()
+
+
+async def daily_split_kwh(device_id: str, da: str, db_: str) -> list:
+    """Per-day plant kWh split across chambers with a running cycle that day (all chambers if none)."""
+    n = DEVICES[device_id]["chambers"]
+    ctx = await cycle_ctx(device_id)
+    today, out = local_day(), [0.0] * n
+    for day, kwh in ctx["days"].items():
+        if not (da <= day <= db_) or not kwh:
+            continue
+        occ = sorted({c["chamber"] for c in ctx["cycles"] if c["start"] <= day <= (c.get("end") or today) and c["chamber"] < n}) or list(range(n))
+        for i in occ:
+            out[i] += kwh / len(occ)
+    return [round(v, 3) for v in out]
+
+
 async def chamber_split(device_id: str, a: datetime, b: datetime, kwh: float) -> dict:
     n = DEVICES[device_id]["chambers"]
-    m = max(bucket_min(a, b), 1)
-    pipe = [{"$match": {"device_id": device_id, "ts": {"$gte": a.isoformat(), "$lte": b.isoformat()}, "water_total_l": {"$ne": None}}},
-            {"$group": {"_id": {"c": "$chamber", "t": {"$dateTrunc": {"date": {"$toDate": "$ts"}, "unit": "minute", "binSize": m}}},
-                        "w": {"$max": "$water_total_l"}}},
-            {"$sort": {"_id.t": 1}}]
+    da, db_ = day_span(a, b)
+    if b - a > LONG_RANGE:
+        u = await usage_between(device_id, da, db_)
+        occ = await occupied_chambers(device_id, da, db_)
+        return {"water_l": [round(w, 1) for w in u["water_l"]], "water_source": "daily", "occupied": occ,
+                "kwh": await daily_split_kwh(device_id, da, db_), "kwh_source": "daily"}
     per: dict = {}
-    async for d in db.plc_history.aggregate(pipe, allowDiskUse=True):
-        per.setdefault(d["_id"]["c"], []).append(d["w"])
-    water = [counter_delta(per.get(i, [])) for i in range(n)]
+    async for d in db.plc_history.find({"device_id": device_id, "ts": {"$gte": a.isoformat(), "$lte": b.isoformat()}},
+                                       {"_id": 0, "chamber": 1, "water_total_l": 1}).sort("ts", 1):
+        per.setdefault(d["chamber"], []).append(d.get("water_total_l"))
+    water = [counter_delta(per.get(i, []), METER_MAX_STEP["water"]) for i in range(n)]
     source = "counter"
-    if all(w is None for w in water):
-        u = await usage_between(device_id, a.astimezone(PL_TZ).date().isoformat(), b.astimezone(PL_TZ).date().isoformat())
+    if any(w is None for w in water):
+        u = await usage_between(device_id, da, db_)
         water, source = u["water_l"], "daily"
-    occ = await occupied_chambers(device_id, a.astimezone(PL_TZ).date().isoformat(), b.astimezone(PL_TZ).date().isoformat())
-    share = kwh / len(occ)
-    return {"water_l": [round(w, 1) if w is not None else None for w in water], "water_source": source, "occupied": occ,
-            "kwh": [round(share, 3) if i in occ else 0 for i in range(n)]}
+    occ = await occupied_chambers(device_id, da, db_)
+    return {"water_l": [round(w, 1) for w in water], "water_source": source, "occupied": occ,
+            "kwh": [round(kwh / len(occ), 3) if i in occ else 0 for i in range(n)], "kwh_source": "meter"}
 
 
 async def power_summary(device_id: str, a: datetime, b: datetime, rows: Optional[list] = None) -> dict:
     rows = rows if rows is not None else await plant_rows(device_id, a, b)
     kws = [r["power_kw"] for r in rows if _num(r.get("power_kw"))]
-    kwh = round(kwh_between(rows, max(300, bucket_min(a, b) * 90)), 3)
+    if b - a > LONG_RANGE:
+        u = await usage_between(device_id, *day_span(a, b))
+        kwh = round(u["kwh"], 3)
+    else:
+        kwh = kwh_between(await db.plc_plant_history.find(
+            {"device_id": device_id, "ts": {"$gte": a.isoformat(), "$lte": b.isoformat()}},
+            {"_id": 0, "ts": 1, "power_kw": 1, "power_kwh": 1}).sort("ts", 1).to_list(None))
     rates = await client_rates(DEVICES[device_id]["client_id"])
     rate = rates.get("kwh")
     return {"from": a.isoformat(), "to": b.isoformat(), "kwh": kwh, "samples": len(rows),
@@ -2277,9 +2312,14 @@ def split_sheet(device_id: str, s: dict) -> tuple:
         out.append([ch_name(device_id, i), round(w / 1000, 3) if w is not None else None, money(cw), k, money(cp),
                     money((cw or 0) + (cp or 0)) if cw is not None or cp is not None else None])
     names = ", ".join(ch_name(device_id, i) for i in c["occupied"])
-    out += [[], [f"Okres: {local_ts(s['from'])} – {local_ts(s['to'])}"], [f"Prąd chlewni {s['kwh']} kWh podzielony równo na {len(c['occupied'])} kom.: {names}"],
-            ["(komory z chowem w tym okresie; gdy brak chowów – wszystkie komory)"]]
-    if c["water_source"] == "daily":
+    out += [[], [f"Okres: {local_ts(s['from'])} – {local_ts(s['to'])}"]]
+    if c["kwh_source"] == "daily":
+        out += [[f"Prąd chlewni {s['kwh']} kWh – każdy dzień podzielony równo na komory z chowem w tym dniu"],
+                ["(dzień bez chowów – na wszystkie komory); prąd i woda liczone z dziennego zużycia (pełne dni)"]]
+    else:
+        out += [[f"Prąd chlewni {s['kwh']} kWh podzielony równo na {len(c['occupied'])} kom.: {names}"],
+                ["(komory z chowem w tym okresie; gdy brak chowów – wszystkie komory)"]]
+    if c["kwh_source"] != "daily" and c["water_source"] == "daily":
         out.append(["Woda liczona z dziennego zużycia (pełne dni) – brak odczytów licznika komór w tym okresie"])
     return ("Podział na komory", out, {"A": 24, "B": 12, "C": 14, "D": 18, "E": 15, "F": 12})
 

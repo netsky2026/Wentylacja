@@ -163,3 +163,6 @@ Termostat z histerezą, auto-chłodzenie, ręczne rozmrażanie, alarm gdy temp >
 - Prąd chlewni: karta PlantPowerCard (zakres data+godzina od–do, domyślnie 24 h; kWh, koszt, średnia/maks. moc; Excel) – GET /api/devices/{id}/power, /power/xlsx. kWh z licznika power_kwh (delty) lub całkowanie power_kw.
 - Eksport danych komory: zakres od–do / 24h / 7d / 30d / wybrany chów (start,end,cycle_id); Excel ma 2. arkusz „Prąd chlewni”; kolumny wody komory (historia zapisuje teraz water_lpm, water_total_l, plant power_kwh).
 - Cykl: „Prąd na komorę” = licznik chlewni dzielony na zajęte komory + kWh/szt.
+- Excel: arkusz „Podział na komory” (woda per komora, prąd: udział na komory z chowem; dla >2 dni liczony dziennie jak w karcie cyklu, zgodny z kartą chowu). Długie zakresy próbkowane (5/30 min).
+- Pobieranie plików w aplikacji (DownloadLink: blob / udostępnianie w PWA z fallbackiem) – nie wychodzi z aplikacji na telefonie.
+- Karta „Prąd chlewni” (aktualna moc + licznik) nad belką komór w zakładkach Komory i Dane.

@@ -7,7 +7,8 @@ import { CycleCostChart } from "@/components/CycleCostChart";
 import { DownloadLink } from "@/components/DownloadLink";
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
-const m3 = (l) => (l / 1000).toFixed(2);
+const m3 = (l) => (l / 1000).toFixed(2).replace(".", ",");
+const pl = (v) => String(v).replace(".", ",");
 const PerHead = ({ t, c, avg }) => {
   if (c.water_per_head_l == null) return null;
   const diff = avg ? Math.round((c.water_per_head_l / c.days / avg - 1) * 100) : null;
@@ -61,7 +62,7 @@ const Past = ({ t, rows, all, deviceId }) => (<>
     {rows.map((c) => (
       <div key={c.id} className="reg-cell" style={{ padding: "8px 10px", fontSize: 12 }} data-testid={`cycle-row-${c.id}`}>
         <div style={{ fontWeight: 700 }}>{c.start} – {c.end} · {c.days} {t.cycleDays}{c.animals != null ? ` · ${c.animals} ${t.cyclePcs}` : ""}</div>
-        <div style={{ color: "var(--muted)" }}>{t.water}: {m3(c.water_l)} m³<PerHead t={t} c={c} avg={avgOf(rows.filter((x) => x.id !== c.id))} /> · {t.powerPlant}: {c.kwh} kWh</div>
+        <div style={{ color: "var(--muted)" }}>{t.water}: {m3(c.water_l)} m³<PerHead t={t} c={c} avg={avgOf(rows.filter((x) => x.id !== c.id))} /> · {t.powerPlant}: {pl(c.kwh)} kWh</div>
         <Costs t={t} c={c} />
         <div style={{ color: "var(--muted)", fontSize: 10 }}>{c.started_by}{c.ended_by && c.ended_by !== c.started_by ? ` / ${c.ended_by}` : ""}</div>
       </div>
@@ -96,7 +97,7 @@ export const CycleCard = ({ t, ch, deviceId, canEdit }) => {
         <div data-testid="cycle-active">
           <div className="font-head" style={{ fontSize: 17, fontWeight: 700 }}>{t.cycleSince} {active.start} · {t.cycleDay} {active.days}</div>
           <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
-            {active.animals != null && <>{active.animals} {t.cyclePcs} · </>}{t.water}: <b style={{ color: "var(--text)" }} data-testid="cycle-active-water">{m3(active.water_l)} m³</b><PerHead t={t} c={active} avg={avgOf(rows.filter((c) => c.end))} /> · {t.powerPlant}: {active.kwh} kWh</div>
+            {active.animals != null && <>{active.animals} {t.cyclePcs} · </>}{t.water}: <b style={{ color: "var(--text)" }} data-testid="cycle-active-water">{m3(active.water_l)} m³</b><PerHead t={t} c={active} avg={avgOf(rows.filter((c) => c.end))} /> · {t.powerPlant}: {pl(active.kwh)} kWh</div>
           <div style={{ marginTop: 2 }}><Costs t={t} c={active} /></div>
           <div style={{ fontSize: 10, color: "var(--muted)", marginTop: 2 }}>{t.cycleBy} {active.started_by}</div>
         </div>
