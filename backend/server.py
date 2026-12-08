@@ -691,12 +691,12 @@ async def history_sampler():
             if not gateway.is_online(device_id):
                 continue
             docs = [{"device_id": device_id, "chamber": ch["id"], **{k: ch[k] for k in NUM_FIELDS if k != "setpoint"},
-                     "ts": ts} for ch in st["chambers"]]
+                     **{k: ch.get(k) for k in CH_OPT_FIELDS}, "ts": ts} for ch in st["chambers"]]
             try:
                 await db.plc_history.insert_many(docs)
                 if st.get("plant"):
-                    await db.plc_plant_history.insert_one({"device_id": device_id, "power_kw": st["plant"].get("power_kw"),
-                                                           "water_lpm": st["plant"].get("water_lpm"), "ts": ts})
+                    await db.plc_plant_history.insert_one({"device_id": device_id, **{k: st["plant"].get(k) for k in PLANT_FIELDS},
+                                                           "ts": ts})
             except Exception as e:
                 logger.warning("history insert failed: %s", e)
             try:
@@ -2135,45 +2135,137 @@ async def end_cycle(device_id: str, cycle_id: str, body: CycleEndIn, user: dict 
     return v
 
 
+def parse_local_dt(v: str) -> datetime:
+    try:
+        dt = datetime.fromisoformat(v)
+    except ValueError:
+        raise HTTPException(422, "invalid date")
+    return (dt if dt.tzinfo else dt.replace(tzinfo=PL_TZ)).astimezone(timezone.utc)
+
+
+async def time_window(device_id: str, hours: int, start: Optional[str], end: Optional[str], cycle_id: Optional[str]) -> tuple:
+    """Returns (since, until) UTC datetimes: cycle > start/end > last N hours."""
+    now = datetime.now(timezone.utc)
+    if cycle_id:
+        c = await db.cycles.find_one({"_id": ObjectId(cycle_id), "device_id": device_id}) if ObjectId.is_valid(cycle_id) else None
+        if not c:
+            raise HTTPException(404, "cycle not found")
+        a = datetime.fromisoformat(c["start"]).replace(tzinfo=PL_TZ).astimezone(timezone.utc)
+        b = (datetime.fromisoformat(c["end"]).replace(tzinfo=PL_TZ) + timedelta(days=1)).astimezone(timezone.utc) if c.get("end") else now
+    elif start:
+        a, b = parse_local_dt(start), parse_local_dt(end) if end else now
+    else:
+        b = now
+        a = b - timedelta(hours=max(1, min(24 * 31, hours)))
+    if a >= b or b - a > timedelta(days=400):
+        raise HTTPException(422, "invalid date range")
+    return a, b
+
+
+def local_ts(ts: str) -> str:
+    return datetime.fromisoformat(ts).astimezone(PL_TZ).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def kwh_between(rows: list) -> float:
+    """Meter deltas when power_kwh is reported, otherwise integrate power_kw over time (gaps > 5 min skipped)."""
+    total, prev = 0.0, None
+    for r in rows:
+        if prev is not None:
+            a, b = prev.get("power_kwh"), r.get("power_kwh")
+            if _num(a) and _num(b):
+                d = b - a
+                total += d if 0 < d <= METER_MAX_STEP["power"] else 0
+            elif _num(prev.get("power_kw")):
+                dt = (datetime.fromisoformat(r["ts"]) - datetime.fromisoformat(prev["ts"])).total_seconds()
+                total += prev["power_kw"] * dt / 3600 if 0 < dt <= 300 else 0
+        prev = r
+    return round(total, 3)
+
+
+async def plant_rows(device_id: str, a: datetime, b: datetime) -> list:
+    return await db.plc_plant_history.find({"device_id": device_id, "ts": {"$gte": a.isoformat(), "$lte": b.isoformat()}},
+                                           {"_id": 0}).sort("ts", 1).to_list(200_000)
+
+
+async def power_summary(device_id: str, a: datetime, b: datetime, rows: Optional[list] = None) -> dict:
+    rows = rows if rows is not None else await plant_rows(device_id, a, b)
+    kws = [r["power_kw"] for r in rows if _num(r.get("power_kw"))]
+    kwh = kwh_between(rows)
+    rate = (await client_rates(DEVICES[device_id]["client_id"])).get("kwh")
+    return {"from": a.isoformat(), "to": b.isoformat(), "kwh": kwh, "samples": len(rows),
+            "kw_avg": round(sum(kws) / len(kws), 2) if kws else None, "kw_max": round(max(kws), 2) if kws else None,
+            "rate": rate, "cost": money(kwh * rate) if rate is not None else None}
+
+
+@api.get("/devices/{device_id}/power")
+async def plant_power(device_id: str, start: Optional[str] = None, end: Optional[str] = None, hours: int = 24,
+                      user: dict = Depends(require("viewer"))):
+    device_or_404(user, device_id)
+    a, b = await time_window(device_id, hours, start, end, None)
+    return await power_summary(device_id, a, b)
+
+
+def power_sheet(rows: list, summary: dict) -> tuple:
+    out = [["Czas", "Moc kW", "Licznik kWh", "Woda chlewni l/min", "Licznik wody chlewni l"]]
+    out += [[local_ts(r["ts"]), r.get("power_kw"), r.get("power_kwh"), r.get("water_lpm"), r.get("water_total_l")] for r in rows]
+    out += [[], ["Zużycie prądu w okresie kWh", summary["kwh"]], ["Średnia moc kW", summary["kw_avg"]],
+            ["Maks. moc kW", summary["kw_max"]], ["Koszt prądu zł", summary["cost"]]]
+    return ("Prąd chlewni", out, {"A": 28, "B": 12, "C": 14, "D": 18, "E": 22})
+
+
+@api.get("/devices/{device_id}/power/xlsx")
+async def plant_power_xlsx(device_id: str, start: Optional[str] = None, end: Optional[str] = None, hours: int = 24,
+                           user: dict = Depends(require("viewer"))):
+    d = device_or_404(user, device_id)
+    a, b = await time_window(device_id, hours, start, end, None)
+    rows = await plant_rows(device_id, a, b)
+    sheet = power_sheet(rows, await power_summary(device_id, a, b, rows))
+    fname = f"{device_id}_prad_{a.astimezone(PL_TZ):%Y%m%d_%H%M}-{b.astimezone(PL_TZ):%Y%m%d_%H%M}.xlsx"
+    return file_response(await asyncio.to_thread(xlsx_bytes, [sheet], await client_logo(d["client_id"])), fname, XLSX_MIME)
+
+
 @api.get("/devices/{device_id}/history/xlsx")
-async def history_xlsx(device_id: str, chamber: int, hours: int = 24, user: dict = Depends(require("viewer"))):
+async def history_xlsx(device_id: str, chamber: int, hours: int = 24, start: Optional[str] = None, end: Optional[str] = None,
+                       cycle_id: Optional[str] = None, user: dict = Depends(require("viewer"))):
     d = device_or_404(user, device_id)
     if not 0 <= chamber < d["chambers"]:
         raise HTTPException(404, "unknown chamber")
-    hours = max(1, min(24 * 31, hours))
-    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
-    rows = [["Czas", "Temperatura °C", "Wilgotność %", "CO₂ ppm", "Kurtyna L otw. %", "Kurtyna P otw. %", "Komin otw. %"]]
-    async for doc in db.plc_history.find({"device_id": device_id, "chamber": chamber, "ts": {"$gte": since}}, {"_id": 0}).sort("ts", 1):
-        cl, cr = doc.get("curtain_left"), doc.get("curtain_right")
-        rows.append([datetime.fromisoformat(doc["ts"]).astimezone(PL_TZ).strftime("%Y-%m-%d %H:%M:%S"), doc.get("temp"),
-                     doc.get("humidity"), doc.get("co2"), cl, cr, doc.get("chimney")])
+    a, b = await time_window(device_id, hours, start, end, cycle_id)
+    rows = [["Czas", "Temperatura °C", "Wilgotność %", "CO₂ ppm", "Kurtyna L otw. %", "Kurtyna P otw. %", "Komin otw. %",
+             "Woda komory l/min", "Licznik wody komory l"]]
+    async for doc in db.plc_history.find({"device_id": device_id, "chamber": chamber, "ts": {"$gte": a.isoformat(), "$lte": b.isoformat()}},
+                                         {"_id": 0}).sort("ts", 1):
+        rows.append([local_ts(doc["ts"]), doc.get("temp"), doc.get("humidity"), doc.get("co2"), doc.get("curtain_left"),
+                     doc.get("curtain_right"), doc.get("chimney"), doc.get("water_lpm"), doc.get("water_total_l")])
+    prow = await plant_rows(device_id, a, b)
     title = ch_name(device_id, chamber)[:31].translate(str.maketrans("[]:*?/\\", "       "))
-    fname = f"{device_id}_komora{chamber + 1}_{hours}h_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
-    return file_response(await asyncio.to_thread(xlsx_bytes, [(title, rows, {"A": 20, "B": 15, "C": 14, "D": 10, "E": 18, "F": 18, "G": 13})],
-                                                 await client_logo(d["client_id"])),
-                         fname, XLSX_MIME)
+    fname = f"{device_id}_komora{chamber + 1}_{a.astimezone(PL_TZ):%Y%m%d_%H%M}-{b.astimezone(PL_TZ):%Y%m%d_%H%M}.xlsx"
+    sheets = [(title, rows, {"A": 20, "B": 15, "C": 14, "D": 10, "E": 18, "F": 18, "G": 13, "H": 18, "I": 22}),
+              power_sheet(prow, await power_summary(device_id, a, b, prow))]
+    return file_response(await asyncio.to_thread(xlsx_bytes, sheets, await client_logo(d["client_id"])), fname, XLSX_MIME)
 
 
 @api.get("/devices/{device_id}/history/csv")
-async def history_csv(device_id: str, chamber: int, hours: int = 24, user: dict = Depends(require("viewer"))):
+async def history_csv(device_id: str, chamber: int, hours: int = 24, start: Optional[str] = None, end: Optional[str] = None,
+                      cycle_id: Optional[str] = None, user: dict = Depends(require("viewer"))):
     d = device_or_404(user, device_id)
     if not 0 <= chamber < d["chambers"]:
         raise HTTPException(404, "unknown chamber")
-    hours = max(1, min(24 * 31, hours))
-    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
-    cursor = db.plc_history.find({"device_id": device_id, "chamber": chamber, "ts": {"$gte": since}}, {"_id": 0}).sort("ts", 1)
+    a, b = await time_window(device_id, hours, start, end, cycle_id)
+    cursor = db.plc_history.find({"device_id": device_id, "chamber": chamber, "ts": {"$gte": a.isoformat(), "$lte": b.isoformat()}},
+                                 {"_id": 0}).sort("ts", 1)
 
     fmt = csv_cell
 
     async def gen():
-        yield "\ufeffczas;temperatura_C;wilgotnosc_%;co2_ppm;kurtyna_L_otw_%;kurtyna_P_otw_%;komin_otw_%\n"
+        yield "\ufeffczas;temperatura_C;wilgotnosc_%;co2_ppm;kurtyna_L_otw_%;kurtyna_P_otw_%;komin_otw_%;woda_l_min;licznik_wody_l\n"
         async for doc in cursor:
             cl, cr = doc.get("curtain_left"), doc.get("curtain_right")
             ts = datetime.fromisoformat(doc["ts"]).astimezone(ZoneInfo("Europe/Warsaw")).strftime("%Y-%m-%d %H:%M:%S")
             yield ";".join([ts, fmt(doc.get("temp")), fmt(doc.get("humidity")), fmt(doc.get("co2")),
-                            fmt(cl), fmt(cr), fmt(doc.get("chimney"))]) + "\n"
+                            fmt(cl), fmt(cr), fmt(doc.get("chimney")), fmt(doc.get("water_lpm")), fmt(doc.get("water_total_l"))]) + "\n"
 
-    fname = f"{device_id}_komora{chamber + 1}_{hours}h_{datetime.now().strftime('%Y%m%d_%H%M')}.csv"
+    fname = f"{device_id}_komora{chamber + 1}_{a.astimezone(PL_TZ):%Y%m%d_%H%M}-{b.astimezone(PL_TZ):%Y%m%d_%H%M}.csv"
     return StreamingResponse(gen(), media_type="text/csv; charset=utf-8",
                              headers={"Content-Disposition": f'attachment; filename="{fname}"'})
 

@@ -18,7 +18,8 @@ const PerHead = ({ t, c, avg }) => {
 };
 const zl = (v) => `${v.toFixed(2).replace(".", ",")} zł`;
 const Costs = ({ t, c }) => (<>
-  <div style={{ color: "var(--muted)", fontSize: 12 }} data-testid={`cycle-power-${c.id}`}>{t.powerChamber}: <b style={{ color: "var(--text)" }}>{c.kwh_chamber} kWh</b></div>
+  <div style={{ color: "var(--muted)", fontSize: 12 }} data-testid={`cycle-power-${c.id}`}>{t.powerChamber}: <b style={{ color: "var(--text)" }}>{c.kwh_chamber} kWh</b>
+    {c.animals ? <> · {(c.kwh_chamber / c.animals).toFixed(2).replace(".", ",")} kWh/{t.cyclePcs}</> : null}</div>
   {c.cost_total != null && (
     <div style={{ fontSize: 12, marginTop: 2 }} data-testid={`cycle-cost-${c.id}`}>
       {c.cost_water != null && <>{t.costWater}: {zl(c.cost_water)} · </>}{c.cost_power != null && <>{t.costPower}: {zl(c.cost_power)} · </>}

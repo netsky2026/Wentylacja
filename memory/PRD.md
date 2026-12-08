@@ -160,3 +160,6 @@ Termostat z histerezą, auto-chłodzenie, ręczne rozmrażanie, alarm gdy temp >
 - Odwracanie kierunku kurtyn/komina (PLC_INVERT w settings.plc_scale.invert; domyślnie komin odwrócony: PLC 0 = otwarty). Odczyt 100−v, komendy odwracane z powrotem.
 - Kurtyny też domyślnie odwrócone (PLC wysyła % zamknięcia: 82 → 18% otwarcia).
 - Przycisk „Wyczyść dane (start od zera)” przy sterowniku: POST /api/devices/{id}/reset-data (historia, zużycie, zdarzenia, cykle, alarmy, wysłane MQTT; ustawienia zostają). Potwierdzenie + wpisanie USUN.
+- Prąd chlewni: karta PlantPowerCard (zakres data+godzina od–do, domyślnie 24 h; kWh, koszt, średnia/maks. moc; Excel) – GET /api/devices/{id}/power, /power/xlsx. kWh z licznika power_kwh (delty) lub całkowanie power_kw.
+- Eksport danych komory: zakres od–do / 24h / 7d / 30d / wybrany chów (start,end,cycle_id); Excel ma 2. arkusz „Prąd chlewni”; kolumny wody komory (historia zapisuje teraz water_lpm, water_total_l, plant power_kwh).
+- Cykl: „Prąd na komorę” = licznik chlewni dzielony na zajęte komory + kWh/szt.

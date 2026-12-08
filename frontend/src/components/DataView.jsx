@@ -1,5 +1,6 @@
 import { chName } from "@/api";
 import { UsageRangeCard } from "@/components/UsageRangeCard";
+import { PlantPowerCard } from "@/components/PlantPowerCard";
 import { ChamberCompareCard } from "@/components/ChamberCompareCard";
 import { FarmCompareCard } from "@/components/FarmCompareCard";
 import { useState, memo, useMemo } from "react";
@@ -99,6 +100,7 @@ export const DataView = ({ t, ch, deviceId, plant, history, plantHistory, events
   return (
     <div className="fade-in" style={{ display: "flex", flexDirection: "column", gap: 12 }} data-testid="data-view">
       {plant && <PlantTile plant={plant} t={t} />}
+      {dev && <PlantPowerCard t={t} dev={dev} />}
       <DailyUsage t={t} deviceId={deviceId} />
       {dev && <UsageRangeCard t={t} dev={dev} />}
       {dev && <ChamberCompareCard key={dev.device_id} t={t} dev={dev} />}
