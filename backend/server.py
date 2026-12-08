@@ -1719,9 +1719,10 @@ def xlsx_bytes(sheets: list, logo: Optional[bytes] = None) -> bytes:
             ws.add_image(XlImage(io.BytesIO(png)), "A1")
         for r in rows:
             ws.append(r)
-            for c in ws[ws.max_row]:
-                if isinstance(c.value, str) and c.value[:1] in FORMULA_START:
-                    c.data_type = "s"
+            # ws[ws.max_row] is O(n) per call (quadratic export); only touch cells that look like formulas
+            for j, v in enumerate(r, 1):
+                if isinstance(v, str) and v[:1] in FORMULA_START:
+                    ws.cell(row=ws._current_row, column=j).data_type = "s"
         for c in ws[LOGO_ROWS + 1 if png else 1] if rows else []:
             c.font = Font(bold=True)
         for col, w in widths.items():
@@ -1738,6 +1739,8 @@ async def usage_xlsx(device_id: str, a: str, b: str) -> bytes:
     summary = [[f"{d['client_name']} – {d['name']}", f"{a} – {b}", ""], ["Pozycja", "Zużycie", "Jednostka"],
                ["Prąd (cała chlewnia)", u["kwh"], "kWh"], ["Woda razem", round(u["water_total_l"] / 1000, 3), "m³"]]
     summary += [[f"Woda – {nm}", round(w / 1000, 3), "m³"] for nm, w in zip(names, u["water_l"])]
+    occ = await occupied_chambers(device_id, a, b)
+    summary += [[f"Prąd – {names[i]} (udział 1/{len(occ)})", round(u["kwh"] / len(occ), 2), "kWh"] for i in occ]
     r = await client_rates(d["client_id"])
     if r.get("kwh") is not None or r.get("m3") is not None:
         summary += [[], ["Koszty", "Kwota", "Stawka"]]
@@ -2155,7 +2158,7 @@ async def time_window(device_id: str, hours: int, start: Optional[str], end: Opt
     elif start:
         a, b = parse_local_dt(start), parse_local_dt(end) if end else now
     else:
-        b = now
+        b = parse_local_dt(end) if end else now
         a = b - timedelta(hours=max(1, min(24 * 31, hours)))
     if a >= b or b - a > timedelta(days=400):
         raise HTTPException(422, "invalid date range")
@@ -2166,8 +2169,37 @@ def local_ts(ts: str) -> str:
     return datetime.fromisoformat(ts).astimezone(PL_TZ).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def kwh_between(rows: list) -> float:
-    """Meter deltas when power_kwh is reported, otherwise integrate power_kw over time (gaps > 5 min skipped)."""
+def bucket_min(a: datetime, b: datetime) -> int:
+    span = b - a
+    return 0 if span <= timedelta(days=2) else 5 if span <= timedelta(days=31) else 30
+
+
+async def series(coll: str, match: dict, a: datetime, b: datetime, avg_f: tuple, max_f: tuple) -> list:
+    """Raw rows for short ranges, N-minute buckets (avg / max for counters) for long ones."""
+    q = {**match, "ts": {"$gte": a.isoformat(), "$lte": b.isoformat()}}
+    m = bucket_min(a, b)
+    if not m:
+        return await db[coll].find(q, {"_id": 0}).sort("ts", 1).to_list(None)
+    pipe = [{"$match": q},
+            {"$group": {"_id": {"$dateTrunc": {"date": {"$toDate": "$ts"}, "unit": "minute", "binSize": m}},
+                        **{f: {"$avg": f"${f}"} for f in avg_f}, **{f: {"$max": f"${f}"} for f in max_f}}},
+            {"$sort": {"_id": 1}}]
+    out = []
+    async for d in db[coll].aggregate(pipe, allowDiskUse=True):
+        t = d.pop("_id").replace(tzinfo=timezone.utc)
+        out.append({**{k: (round(v, 3) if isinstance(v, float) else v) for k, v in d.items()}, "ts": t.isoformat()})
+    return out
+
+
+def counter_delta(vals: list) -> Optional[float]:
+    vals = [v for v in vals if _num(v)]
+    if len(vals) < 2:
+        return None
+    return sum(d for d in (b - a for a, b in zip(vals, vals[1:])) if d > 0)
+
+
+def kwh_between(rows: list, gap_s: int = 300) -> float:
+    """Meter deltas when power_kwh is reported, otherwise integrate power_kw over time (longer gaps skipped)."""
     total, prev = 0.0, None
     for r in rows:
         if prev is not None:
@@ -2177,24 +2209,55 @@ def kwh_between(rows: list) -> float:
                 total += d if 0 < d <= METER_MAX_STEP["power"] else 0
             elif _num(prev.get("power_kw")):
                 dt = (datetime.fromisoformat(r["ts"]) - datetime.fromisoformat(prev["ts"])).total_seconds()
-                total += prev["power_kw"] * dt / 3600 if 0 < dt <= 300 else 0
+                total += prev["power_kw"] * dt / 3600 if 0 < dt <= gap_s else 0
         prev = r
     return round(total, 3)
 
 
 async def plant_rows(device_id: str, a: datetime, b: datetime) -> list:
-    return await db.plc_plant_history.find({"device_id": device_id, "ts": {"$gte": a.isoformat(), "$lte": b.isoformat()}},
-                                           {"_id": 0}).sort("ts", 1).to_list(200_000)
+    return await series("plc_plant_history", {"device_id": device_id}, a, b, ("power_kw", "water_lpm"), ("power_kwh", "water_total_l"))
+
+
+async def occupied_chambers(device_id: str, day_a: str, day_b: str) -> list:
+    """Chambers with a cycle overlapping the period; all chambers if none."""
+    cs = await db.cycles.find({"device_id": device_id, "start": {"$lte": day_b},
+                               "$or": [{"end": None}, {"end": {"$gte": day_a}}]}, {"chamber": 1}).to_list(1000)
+    n = DEVICES[device_id]["chambers"]
+    occ = sorted({c["chamber"] for c in cs if c["chamber"] < n})
+    return occ or list(range(n))
+
+
+async def chamber_split(device_id: str, a: datetime, b: datetime, kwh: float) -> dict:
+    n = DEVICES[device_id]["chambers"]
+    m = max(bucket_min(a, b), 1)
+    pipe = [{"$match": {"device_id": device_id, "ts": {"$gte": a.isoformat(), "$lte": b.isoformat()}, "water_total_l": {"$ne": None}}},
+            {"$group": {"_id": {"c": "$chamber", "t": {"$dateTrunc": {"date": {"$toDate": "$ts"}, "unit": "minute", "binSize": m}}},
+                        "w": {"$max": "$water_total_l"}}},
+            {"$sort": {"_id.t": 1}}]
+    per: dict = {}
+    async for d in db.plc_history.aggregate(pipe, allowDiskUse=True):
+        per.setdefault(d["_id"]["c"], []).append(d["w"])
+    water = [counter_delta(per.get(i, [])) for i in range(n)]
+    source = "counter"
+    if all(w is None for w in water):
+        u = await usage_between(device_id, a.astimezone(PL_TZ).date().isoformat(), b.astimezone(PL_TZ).date().isoformat())
+        water, source = u["water_l"], "daily"
+    occ = await occupied_chambers(device_id, a.astimezone(PL_TZ).date().isoformat(), b.astimezone(PL_TZ).date().isoformat())
+    share = kwh / len(occ)
+    return {"water_l": [round(w, 1) if w is not None else None for w in water], "water_source": source, "occupied": occ,
+            "kwh": [round(share, 3) if i in occ else 0 for i in range(n)]}
 
 
 async def power_summary(device_id: str, a: datetime, b: datetime, rows: Optional[list] = None) -> dict:
     rows = rows if rows is not None else await plant_rows(device_id, a, b)
     kws = [r["power_kw"] for r in rows if _num(r.get("power_kw"))]
-    kwh = kwh_between(rows)
-    rate = (await client_rates(DEVICES[device_id]["client_id"])).get("kwh")
+    kwh = round(kwh_between(rows, max(300, bucket_min(a, b) * 90)), 3)
+    rates = await client_rates(DEVICES[device_id]["client_id"])
+    rate = rates.get("kwh")
     return {"from": a.isoformat(), "to": b.isoformat(), "kwh": kwh, "samples": len(rows),
             "kw_avg": round(sum(kws) / len(kws), 2) if kws else None, "kw_max": round(max(kws), 2) if kws else None,
-            "rate": rate, "cost": money(kwh * rate) if rate is not None else None}
+            "rate": rate, "rate_m3": rates.get("m3"), "cost": money(kwh * rate) if rate is not None else None,
+            "chambers": await chamber_split(device_id, a, b, kwh)}
 
 
 @api.get("/devices/{device_id}/power")
@@ -2203,6 +2266,22 @@ async def plant_power(device_id: str, start: Optional[str] = None, end: Optional
     device_or_404(user, device_id)
     a, b = await time_window(device_id, hours, start, end, None)
     return await power_summary(device_id, a, b)
+
+
+def split_sheet(device_id: str, s: dict) -> tuple:
+    c, rk, rm = s["chambers"], s["rate"], s["rate_m3"]
+    out = [["Komora", "Woda m³", "Koszt wody zł", "Prąd kWh (udział)", "Koszt prądu zł", "Razem zł"]]
+    for i, (w, k) in enumerate(zip(c["water_l"], c["kwh"])):
+        cw = w / 1000 * rm if w is not None and rm is not None else None
+        cp = k * rk if rk is not None else None
+        out.append([ch_name(device_id, i), round(w / 1000, 3) if w is not None else None, money(cw), k, money(cp),
+                    money((cw or 0) + (cp or 0)) if cw is not None or cp is not None else None])
+    names = ", ".join(ch_name(device_id, i) for i in c["occupied"])
+    out += [[], [f"Okres: {local_ts(s['from'])} – {local_ts(s['to'])}"], [f"Prąd chlewni {s['kwh']} kWh podzielony równo na {len(c['occupied'])} kom.: {names}"],
+            ["(komory z chowem w tym okresie; gdy brak chowów – wszystkie komory)"]]
+    if c["water_source"] == "daily":
+        out.append(["Woda liczona z dziennego zużycia (pełne dni) – brak odczytów licznika komór w tym okresie"])
+    return ("Podział na komory", out, {"A": 24, "B": 12, "C": 14, "D": 18, "E": 15, "F": 12})
 
 
 def power_sheet(rows: list, summary: dict) -> tuple:
@@ -2219,9 +2298,10 @@ async def plant_power_xlsx(device_id: str, start: Optional[str] = None, end: Opt
     d = device_or_404(user, device_id)
     a, b = await time_window(device_id, hours, start, end, None)
     rows = await plant_rows(device_id, a, b)
-    sheet = power_sheet(rows, await power_summary(device_id, a, b, rows))
+    summ = await power_summary(device_id, a, b, rows)
+    sheets = [split_sheet(device_id, summ), power_sheet(rows, summ)]
     fname = f"{device_id}_prad_{a.astimezone(PL_TZ):%Y%m%d_%H%M}-{b.astimezone(PL_TZ):%Y%m%d_%H%M}.xlsx"
-    return file_response(await asyncio.to_thread(xlsx_bytes, [sheet], await client_logo(d["client_id"])), fname, XLSX_MIME)
+    return file_response(await asyncio.to_thread(xlsx_bytes, sheets, await client_logo(d["client_id"])), fname, XLSX_MIME)
 
 
 @api.get("/devices/{device_id}/history/xlsx")
@@ -2233,15 +2313,16 @@ async def history_xlsx(device_id: str, chamber: int, hours: int = 24, start: Opt
     a, b = await time_window(device_id, hours, start, end, cycle_id)
     rows = [["Czas", "Temperatura °C", "Wilgotność %", "CO₂ ppm", "Kurtyna L otw. %", "Kurtyna P otw. %", "Komin otw. %",
              "Woda komory l/min", "Licznik wody komory l"]]
-    async for doc in db.plc_history.find({"device_id": device_id, "chamber": chamber, "ts": {"$gte": a.isoformat(), "$lte": b.isoformat()}},
-                                         {"_id": 0}).sort("ts", 1):
+    for doc in await series("plc_history", {"device_id": device_id, "chamber": chamber}, a, b,
+                            ("temp", "humidity", "co2", "curtain_left", "curtain_right", "chimney", "water_lpm"), ("water_total_l",)):
         rows.append([local_ts(doc["ts"]), doc.get("temp"), doc.get("humidity"), doc.get("co2"), doc.get("curtain_left"),
                      doc.get("curtain_right"), doc.get("chimney"), doc.get("water_lpm"), doc.get("water_total_l")])
     prow = await plant_rows(device_id, a, b)
     title = ch_name(device_id, chamber)[:31].translate(str.maketrans("[]:*?/\\", "       "))
     fname = f"{device_id}_komora{chamber + 1}_{a.astimezone(PL_TZ):%Y%m%d_%H%M}-{b.astimezone(PL_TZ):%Y%m%d_%H%M}.xlsx"
+    summ = await power_summary(device_id, a, b, prow)
     sheets = [(title, rows, {"A": 20, "B": 15, "C": 14, "D": 10, "E": 18, "F": 18, "G": 13, "H": 18, "I": 22}),
-              power_sheet(prow, await power_summary(device_id, a, b, prow))]
+              split_sheet(device_id, summ), power_sheet(prow, summ)]
     return file_response(await asyncio.to_thread(xlsx_bytes, sheets, await client_logo(d["client_id"])), fname, XLSX_MIME)
 
 

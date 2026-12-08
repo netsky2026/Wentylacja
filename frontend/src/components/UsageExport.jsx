@@ -4,6 +4,7 @@ import axios from "axios";
 import { Download } from "lucide-react";
 import { TimeRange, lastHours } from "@/components/TimeRange";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { DownloadLink } from "@/components/DownloadLink";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const day = (d) => d.slice(8, 10) + "." + d.slice(5, 7);
@@ -77,10 +78,10 @@ export const CsvExport = ({ t, ch, deviceId, dev }) => {
         ))}
       </div>
       {fmt === "xlsx" && <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 8 }}>{t.exPowerSheet}</div>}
-      <a data-testid="csv-download" className="action-btn" href={disabled ? undefined : `${API}/devices/${deviceId}/history/${fmt}?chamber=${ch.id}&${q}`}
+      <DownloadLink data-testid="csv-download" className="action-btn" href={disabled ? undefined : `${API}/devices/${deviceId}/history/${fmt}?chamber=${ch.id}&${q}`}
         style={{ width: "100%", padding: 10, textDecoration: "none", color: "var(--text)", opacity: disabled ? 0.5 : 1 }}>
         <Download size={15} /> {fmt === "xlsx" ? t.rangeExcel : t.downloadCsv}
-      </a>
+      </DownloadLink>
     </div>
   );
 };

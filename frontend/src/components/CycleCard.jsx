@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { PiggyBank, Plus, Square, History, FileSpreadsheet } from "lucide-react";
 import { API } from "@/api";
 import { CycleCostChart } from "@/components/CycleCostChart";
+import { DownloadLink } from "@/components/DownloadLink";
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
 const m3 = (l) => (l / 1000).toFixed(2);
@@ -18,7 +19,7 @@ const PerHead = ({ t, c, avg }) => {
 };
 const zl = (v) => `${v.toFixed(2).replace(".", ",")} zł`;
 const Costs = ({ t, c }) => (<>
-  <div style={{ color: "var(--muted)", fontSize: 12 }} data-testid={`cycle-power-${c.id}`}>{t.powerChamber}: <b style={{ color: "var(--text)" }}>{c.kwh_chamber} kWh</b>
+  <div style={{ color: "var(--muted)", fontSize: 12 }} data-testid={`cycle-power-${c.id}`}>{t.powerChamber}: <b style={{ color: "var(--text)" }}>{String(c.kwh_chamber).replace(".", ",")} kWh</b>
     {c.animals ? <> · {(c.kwh_chamber / c.animals).toFixed(2).replace(".", ",")} kWh/{t.cyclePcs}</> : null}</div>
   {c.cost_total != null && (
     <div style={{ fontSize: 12, marginTop: 2 }} data-testid={`cycle-cost-${c.id}`}>
@@ -48,10 +49,10 @@ const StartForm = ({ t, onStart, onCancel }) => {
 
 const Past = ({ t, rows, all, deviceId }) => (<>
   <div className="flex gap-2" style={{ marginTop: 10 }}>
-    <a className="action-btn" href={`${API}/devices/${deviceId}/cycles/export?fmt=xlsx`} data-testid="cycle-export-xlsx"
-      style={{ flex: 1, padding: 8, fontSize: 12, textDecoration: "none", justifyContent: "center" }}><FileSpreadsheet size={13} /> {t.cycleExport}</a>
-    <a className="action-btn" href={`${API}/devices/${deviceId}/cycles/export?fmt=csv`} data-testid="cycle-export-csv"
-      style={{ padding: "8px 12px", fontSize: 12, textDecoration: "none" }}>CSV</a>
+    <DownloadLink className="action-btn" href={`${API}/devices/${deviceId}/cycles/export?fmt=xlsx`} data-testid="cycle-export-xlsx"
+      style={{ flex: 1, padding: 8, fontSize: 12, textDecoration: "none", justifyContent: "center" }}><FileSpreadsheet size={13} /> {t.cycleExport}</DownloadLink>
+    <DownloadLink className="action-btn" href={`${API}/devices/${deviceId}/cycles/export?fmt=csv`} data-testid="cycle-export-csv"
+      style={{ padding: "8px 12px", fontSize: 12, textDecoration: "none" }}>CSV</DownloadLink>
   </div>
   <CycleCostChart t={t} rows={all} />
   {avgOf(rows) != null && <div style={{ fontSize: 12, marginTop: 10 }} data-testid="cycle-avg-per-head">{t.avgPerHead}: <b>{avgOf(rows).toFixed(2)} l / {t.cycleDay}</b></div>}

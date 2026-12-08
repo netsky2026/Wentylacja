@@ -6,6 +6,7 @@ import { MqttDebugPanel } from "@/components/MqttDebugPanel";
 import { API, formatApiError, siteLogoUrl } from "@/api";
 import { QrDialog } from "@/components/QrDialog";
 import { ThemeSelect } from "@/components/AccountCards";
+import { DownloadLink } from "@/components/DownloadLink";
 
 const BrandEditor = ({ c, t, onChanged, site }) => {
   const [qr, setQr] = useState(false);
@@ -183,8 +184,8 @@ export const FleetCard = ({ t, reloadDevices, site }) => {
                   style={{ width: "auto", padding: "0 8px", fontSize: 10, color: d.simulated ? "var(--primary)" : "var(--muted)" }}>SIM</button>
                 <button className="sp-btn" onClick={() => setDebugDev(debugDev === d.device_id ? null : d.device_id)} data-testid={`device-mqtt-${d.device_id}`}
                   aria-label={t.mqttTitle} title={t.mqttTitle} style={{ color: debugDev === d.device_id ? "var(--primary)" : undefined }}><Activity size={13} /></button>
-                <a className="sp-btn" href={`${API}/devices/${d.device_id}/techsheet.pdf`} data-testid={`device-techsheet-${d.device_id}`}
-                  title={t.techSheet} aria-label={t.techSheet}><FileText size={13} /></a>
+                <DownloadLink className="sp-btn" href={`${API}/devices/${d.device_id}/techsheet.pdf`} data-testid={`device-techsheet-${d.device_id}`}
+                  title={t.techSheet} aria-label={t.techSheet}><FileText size={13} /></DownloadLink>
                 <button className="sp-btn" onClick={() => showCreds(d)} data-testid={`device-creds-${d.device_id}`} aria-label="credentials"><KeyRound size={13} /></button>
                 <button className="sp-btn" onClick={() => resetData(d)} data-testid={`device-reset-${d.device_id}`} title={t.resetData} aria-label={t.resetData}><Eraser size={13} /></button>
                 <button className="sp-btn" onClick={() => delDevice(d)} data-testid={`device-delete-${d.device_id}`} aria-label="delete"><Trash2 size={13} /></button>

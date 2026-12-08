@@ -259,7 +259,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
         </div>}
 
         {(view === "chambers" || view === "data") && chambers.length > 0 && (
-          <ChamberSwitch chambers={chambers} selected={ch?.id} setSelected={setSelected} t={t} dev={dev} />
+          <ChamberSwitch chambers={chambers} selected={ch?.id} setSelected={setSelected} t={t} dev={dev} plant={state?.plant} />
         )}
 
         {devices && devices.length === 0 && view !== "settings" ? (

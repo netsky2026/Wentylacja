@@ -3,6 +3,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import { CalendarRange, FileSpreadsheet } from "lucide-react";
 import { API, chName } from "@/api";
+import { DownloadLink } from "@/components/DownloadLink";
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Warsaw" });
 const Row = ({ label, value, testid, bold }) => (
@@ -33,10 +34,10 @@ export const UsageRangeCard = ({ t, dev }) => {
         <Row label={t.powerPlant} value={`${res.kwh} kWh`} testid="range-kwh" bold />
         <Row label={t.waterTotal} value={`${(res.water_total_l / 1000).toFixed(2)} m³`} testid="range-water-total" bold />
         {res.water_l.map((w, i) => <Row key={i} label={chName(t, dev, i)} value={`${(w / 1000).toFixed(2)} m³`} testid={`range-water-${i}`} />)}
-        <a className="action-btn" href={`${API}/devices/${dev.device_id}/usage/range/xlsx?${q}`} data-testid="range-xlsx"
-          style={{ width: "100%", padding: 10, marginTop: 10, fontSize: 13, textDecoration: "none", justifyContent: "center" }}><FileSpreadsheet size={15} /> {t.rangeExcel}</a>
-        <a href={`${API}/devices/${dev.device_id}/usage/range/csv?${q}`} data-testid="range-csv"
-          style={{ display: "block", textAlign: "center", marginTop: 8, fontSize: 12, color: "var(--muted)" }}>{t.orCsv}</a>
+        <DownloadLink className="action-btn" href={`${API}/devices/${dev.device_id}/usage/range/xlsx?${q}`} data-testid="range-xlsx"
+          style={{ width: "100%", padding: 10, marginTop: 10, fontSize: 13, textDecoration: "none", justifyContent: "center" }}><FileSpreadsheet size={15} /> {t.rangeExcel}</DownloadLink>
+        <DownloadLink href={`${API}/devices/${dev.device_id}/usage/range/csv?${q}`} data-testid="range-csv"
+          style={{ display: "block", textAlign: "center", marginTop: 8, fontSize: 12, color: "var(--muted)" }}>{t.orCsv}</DownloadLink>
       </div>}
     </div>
   );

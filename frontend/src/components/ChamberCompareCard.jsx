@@ -3,6 +3,7 @@ import axios from "axios";
 import { BarChart, Bar, XAxis, YAxis, Cell, ResponsiveContainer } from "recharts";
 import { Scale, Trophy, FileSpreadsheet } from "lucide-react";
 import { API, chName } from "@/api";
+import { DownloadLink } from "@/components/DownloadLink";
 
 const fmt = (v, d = 3) => (v == null ? "–" : String(+v.toFixed(d)).replace(".", ","));
 
@@ -53,8 +54,8 @@ export const ChamberCompareCard = ({ t, dev }) => {
           ))}</tbody>
         </table>
       </div>
-      <a className="action-btn" href={`${API}/devices/${dev.device_id}/cycles/export?fmt=xlsx`} data-testid="chamber-compare-xlsx"
-        style={{ marginTop: 10, padding: 8, fontSize: 12, textDecoration: "none", justifyContent: "center" }}><FileSpreadsheet size={13} /> {t.cycleExport}</a>
+      <DownloadLink className="action-btn" href={`${API}/devices/${dev.device_id}/cycles/export?fmt=xlsx`} data-testid="chamber-compare-xlsx"
+        style={{ marginTop: 10, padding: 8, fontSize: 12, textDecoration: "none", justifyContent: "center" }}><FileSpreadsheet size={13} /> {t.cycleExport}</DownloadLink>
     </div>
   );
 };

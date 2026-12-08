@@ -1,4 +1,4 @@
-import { LayoutGrid, LineChart, Settings, Building2 } from "lucide-react";
+import { LayoutGrid, LineChart, Settings, Building2, Zap } from "lucide-react";
 
 export const BottomNav = ({ view, setView, t, showOverview }) => {
   const items = [...(showOverview ? [["overview", t.overview, Building2]] : []),
@@ -16,9 +16,19 @@ export const BottomNav = ({ view, setView, t, showOverview }) => {
   );
 };
 
-export const ChamberSwitch = ({ chambers, selected, setSelected, t, dev }) => {
+export const ChamberSwitch = ({ chambers, selected, setSelected, t, dev, plant }) => {
   const many = chambers.length > 3;
-  return (
+  return (<>
+    {plant?.power_kw != null && (
+      <div className="flex items-center justify-between font-head" data-testid="chamber-switch-power"
+        style={{ fontSize: 12, color: "var(--muted)", padding: "0 4px", marginBottom: 6 }}>
+        <span>{t.ppTitle}</span>
+        <span className="flex items-center gap-1" style={{ color: "var(--text)", fontWeight: 700, fontSize: 14 }}>
+          <Zap size={13} /> {plant.power_kw.toFixed(1).replace(".", ",")} kW
+          {plant.power_kwh != null && <span style={{ color: "var(--muted)", fontWeight: 500, fontSize: 11 }}> · {plant.power_kwh.toFixed(0)} kWh</span>}
+        </span>
+      </div>
+    )}
     <div className="panel flex mb-3 chamber-switch" style={{ overflowX: "auto" }} data-testid="chamber-switch">
       {chambers.map((ch) => (
         <button key={ch.id} data-testid={`chamber-tab-${ch.id}`} onClick={() => setSelected(ch.id)}
@@ -35,7 +45,7 @@ export const ChamberSwitch = ({ chambers, selected, setSelected, t, dev }) => {
         </button>
       ))}
     </div>
-  );
+  </>);
 };
 
 export const DevicePicker = ({ devices, value, onChange, t, states }) => {

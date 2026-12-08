@@ -3,6 +3,7 @@ import axios from "axios";
 import { BarChart, Bar, XAxis, YAxis, Cell, ResponsiveContainer } from "recharts";
 import { Building2, Trophy, FileSpreadsheet } from "lucide-react";
 import { API } from "@/api";
+import { DownloadLink } from "@/components/DownloadLink";
 
 const fmt = (v, d = 3) => (v == null ? "–" : String(+v.toFixed(d)).replace(".", ","));
 const METRICS = [["cost_per_head", "farmCost", "zł", 3], ["water_per_head_l", "farmWater", "l", 2], ["kwh_per_head", "farmPower", "kWh", 3]];
@@ -60,8 +61,8 @@ export const FarmCompareCard = ({ t }) => {
           ))}</tbody>
         </table>
       </div>
-      <a className="action-btn" href={`${API}/farms/compare/xlsx`} data-testid="farm-compare-xlsx"
-        style={{ marginTop: 10, padding: 8, fontSize: 12, textDecoration: "none", justifyContent: "center" }}><FileSpreadsheet size={13} /> {t.farmExport}</a>
+      <DownloadLink className="action-btn" href={`${API}/farms/compare/xlsx`} data-testid="farm-compare-xlsx"
+        style={{ marginTop: 10, padding: 8, fontSize: 12, textDecoration: "none", justifyContent: "center" }}><FileSpreadsheet size={13} /> {t.farmExport}</DownloadLink>
     </div>
   );
 };

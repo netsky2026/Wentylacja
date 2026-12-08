@@ -4,13 +4,15 @@ import { toast } from "sonner";
 import { Zap, FileSpreadsheet } from "lucide-react";
 import { API } from "@/api";
 import { TimeRange, lastHours } from "@/components/TimeRange";
+import { DownloadLink } from "@/components/DownloadLink";
 
 const Row = ({ label, value, testid, bold }) => (
   <div className="flex justify-between" style={{ fontSize: 13, padding: "5px 0", borderBottom: "1px solid var(--border)", fontWeight: bold ? 700 : 400 }}>
     <span style={{ color: bold ? "var(--text)" : "var(--muted)" }}>{label}</span><span data-testid={testid}>{value}</span>
   </div>
 );
-const zl = (v) => `${v.toFixed(2).replace(".", ",")} zł`;
+const dec = (v) => v.toFixed(2).replace(".", ",");
+const zl = (v) => `${dec(v)} zł`;
 
 export const PlantPowerCard = ({ t, dev }) => {
   const [range, setRange] = useState(lastHours(24));
@@ -18,7 +20,7 @@ export const PlantPowerCard = ({ t, dev }) => {
   const q = `start=${range.from}&end=${range.to}`;
   const show = useCallback(async (qs) => {
     try { setRes((await axios.get(`${API}/devices/${dev.device_id}/power?${qs}`)).data); }
-    catch (e) { toast.error(t.rangeInvalid); }
+    catch (e) { toast.error(e.response?.status === 422 ? t.rangeInvalid : t.saveFailed); }
   }, [dev.device_id, t]);
   useEffect(() => { show(`start=${range.from}&end=${range.to}`); }, [dev.device_id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -31,11 +33,11 @@ export const PlantPowerCard = ({ t, dev }) => {
       {res && <div style={{ marginTop: 10 }} data-testid="pp-result">
         <Row label={t.ppKwh} value={`${res.kwh.toFixed(2).replace(".", ",")} kWh`} testid="pp-kwh" bold />
         <Row label={t.costPower} value={res.cost != null ? zl(res.cost) : t.ppNoRate} testid="pp-cost" bold />
-        <Row label={t.ppAvg} value={res.kw_avg != null ? `${res.kw_avg} kW` : "–"} testid="pp-avg" />
-        <Row label={t.ppMax} value={res.kw_max != null ? `${res.kw_max} kW` : "–"} testid="pp-max" />
+        <Row label={t.ppAvg} value={res.kw_avg != null ? `${dec(res.kw_avg)} kW` : "–"} testid="pp-avg" />
+        <Row label={t.ppMax} value={res.kw_max != null ? `${dec(res.kw_max)} kW` : "–"} testid="pp-max" />
         {!res.samples && <div style={{ fontSize: 11, color: "var(--accent)", marginTop: 6 }} data-testid="pp-empty">{t.noHistory}</div>}
-        <a className="action-btn" href={`${API}/devices/${dev.device_id}/power/xlsx?${q}`} data-testid="pp-xlsx"
-          style={{ width: "100%", padding: 10, marginTop: 10, fontSize: 13, textDecoration: "none", justifyContent: "center" }}><FileSpreadsheet size={15} /> {t.rangeExcel}</a>
+        <DownloadLink className="action-btn" href={`${API}/devices/${dev.device_id}/power/xlsx?${q}`} data-testid="pp-xlsx"
+          style={{ width: "100%", padding: 10, marginTop: 10, fontSize: 13, textDecoration: "none", justifyContent: "center" }}><FileSpreadsheet size={15} /> {t.rangeExcel}</DownloadLink>
       </div>}
     </div>
   );

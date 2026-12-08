@@ -1,0 +1,45 @@
+{
+  "summary": "Tested plant power card (Prąd chlewni), /devices/{id}/power + /power/xlsx, history xlsx/csv with start/end/cycle_id incl. 'Prąd chlewni' sheet, CsvExport card (24h/7d/30d/cycle, xlsx/csv), cycle card per-chamber power label, regression of UsageRangeCard/daily charts. Backend 17/17 new tests pass. Found and FIXED a critical perf bug: Excel export was O(n²) (openpyxl ws[ws.max_row] per appended row) -> cycle export (~7.8k rows, 51-day cycle) took 60s and returned 502 from ingress; after fix 2.2s. UI flows all work on 390px mobile (no horizontal overflow).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/devices/{id}/history/xlsx?cycle_id=... (and any xlsx export)", "issue": "FIXED BY TESTER: xlsx_bytes called ws[ws.max_row] after each append; openpyxl max_row/max_column are O(n), making export quadratic (8000 rows = 33s per sheet). Cycle export for kowalski-a chamber 0 returned 502 after 60s. Replaced with per-value formula check + ws.cell(row=ws._current_row, column=j). Verified formula-escape still works ('=1+1' stays data_type 's') and cycle export = 200 in 2.2s.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "plant_rows() / power_summary", "issue": "to_list(200_000) silently truncates: at 15s sampling that's ~34 days, but ranges up to 400 days (and long cycles) are allowed -> kWh/avg/max and the 'Prąd chlewni' sheet are incomplete for long ranges with no warning. Consider computing kWh from meter_daily / first-last meter reading via aggregation, and downsampling rows for long ranges."},
+      {"endpoint": "history xlsx", "issue": "Rows are fully materialised in memory; 400-day range at 15s per chamber = ~2.3M rows, exceeding Excel's 1,048,576-row limit (broken/huge file). Add row cap or downsampling (e.g. 1-min/15-min averages) for long ranges. Also no retention/TTL on plc_history/plc_plant_history."},
+      {"endpoint": "time_window", "issue": "end without start is silently ignored (falls back to last N hours)."},
+      {"endpoint": "kwh_between", "issue": "Meter deltas > METER_MAX_STEP across data gaps (device offline) are dropped entirely, under-counting real consumption after outages."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "PlantPowerCard error handling", "issue": "Any request failure (network/401/500) shows 'Nieprawidłowy zakres dat' toast; only 422 should map to that message.", "affected_selectors": ["pp-show"]}
+    ],
+    "design_issues": [
+      {"screen": "Dane / Prąd chlewni & cycle card", "issues": ["Inconsistent decimal separators: pp-kwh '0,98 kWh' and pp-cost use comma but pp-avg/pp-max '2.95 kW' use dot; cycle card '32.54 kWh · 0,07 kWh/szt.' mixes both in one line"]},
+      {"screen": "Dane charts (pre-existing)", "issues": ["X-axis time uses browser locale/timezone (e.g. '01:37 PM') instead of 24h Europe/Warsaw like the date fields (14:37)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration38_plant_power_export.py", "/app/test_reports/pytest/pytest_iter38.xml"],
+  "action_items": [
+    "Review tester fix in server.py xlsx_bytes (quadratic export) - keep it",
+    "Avoid 200k silent truncation in plant_rows for long ranges/cycles; downsample or cap rows for long xlsx exports (Excel 1,048,576-row limit)",
+    "Use consistent Polish decimal comma for kW / kWh values (pp-avg, pp-max, cycle-power kWh)",
+    "PlantPowerCard: show range-invalid toast only on 422, generic error otherwise",
+    "Stale old tests: test_iteration25 (expects no logo rows, exact seeded water/kWh values) and test_iteration35::test_01 (pre plc-scale) fail - not regressions, update or retire"
+  ],
+  "critical_code_review_comments": [
+    "xlsx_bytes quadratic loop (fixed)",
+    "plant_rows to_list(200_000) truncation + unbounded memory for long ranges",
+    "CsvExport: when chamber has no cycles in 'cycle' mode, csv-download is an <a> without href (styled disabled) - OK but not keyboard/aria-disabled",
+    "Query strings in PlantPowerCard/CsvExport are not URL-encoded (fine for datetime-local values)"
+  ],
+  "updated_files": ["/app/backend/server.py (xlsx_bytes perf fix)", "/app/backend/tests/test_iteration38_plant_power_export.py"],
+  "success_rate": {"backend": "100% (17/17 new tests after fix; 1 critical perf bug found & fixed)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Temporary TEST viewer user (test_viewer38_*@example.com) created and deleted. Kowalski rates temporarily changed to 0.5/None and restored to original (0.85 zł/kWh, 6.5 zł/m³) - this left 3 'Stawki' info events in the Kowalski event log.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n 0. Simulated data is sparse (preview env sleeps) - only ~46 samples in last hour at times, keep row-count assertions low. Cycle 6ada5cdba7c666760cd0517e (kowalski-a ch0, since 2026-10-19, 500 szt.) is the long-range export case; it should finish in a few seconds. K3 has no cycles (csv-no-cycles). openpyxl not available inside browser_automation; verify xlsx via curl/pytest.",
+  "rca of the issue": "Cycle Excel export 502: openpyxl Worksheet.max_row scans all cells (max over _cells) each call; xlsx_bytes used ws[ws.max_row] after every append (which also evaluates max_column), so export time grew O(n²): 2k rows 2s, 8k rows 34s; two sheets of ~7.8k rows exceeded the 60s ingress timeout. Mitigation applied: check values of the appended list and set data_type via ws.cell(row=ws._current_row, column=j) only for formula-like strings."
+}
