@@ -237,7 +237,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
 
   return (
     <div className="app-shell">
-      <div className={`mobile-wrap ${hmi && view === "chambers" ? "hmi-wide" : ""}`}>
+      <div className={`mobile-wrap ${hmi ? "hmi-wide" : ""}`}>
         <header className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
             <img src={brand.logo_version ? `${API}/clients/${brand.client_id}/logo?v=${brand.logo_version}` : siteLogoUrl(site)}
@@ -284,7 +284,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
           </span>}
         </div>}
 
-        {(view === "chambers" || view === "data") && chambers.length > 0 && !(hmi && view === "chambers" && (wide || detail != null)) && (
+        {(view === "chambers" || view === "data") && chambers.length > 0 && !(hmi && view === "chambers" && wide) && (
           <ChamberSwitch chambers={chambers} selected={ch?.id} setSelected={setSelected} t={t} dev={dev} plant={hmi ? null : state?.plant} />
         )}
 

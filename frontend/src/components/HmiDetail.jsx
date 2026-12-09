@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ChevronLeft, Thermometer, Wind, Droplets, Target, Info } from "lucide-react";
 import { chName } from "@/api";
-import { ModeToggle } from "@/components/HmiChamberCard";
+import { ModeToggle, HmiChamberCard } from "@/components/HmiChamberCard";
 import { CycleCard } from "@/components/CycleCard";
 
 const Big = ({ icon, label, value, unit, warn, sub, testid }) => (
@@ -45,8 +45,21 @@ const VentRow = ({ label, k, ch, t, manual, canControl, send }) => {
   );
 };
 
-export const HmiDetail = ({ t, ch, chambers, dev, canControl, send, setSelected, onBack }) => {
+export const HmiDetail = ({ t, ch, chambers, dev, canControl, send, setSelected, onBack, wide }) => {
   const manual = ch.mode === "manual";
+  const vents = [["curtain_right", t.curtainRightFull], ["curtain_left", t.curtainLeftFull], ["chimney", t.chimney]]
+    .map(([k, l]) => <VentRow key={k} label={l} k={k} ch={ch} t={t} manual={manual} canControl={canControl} send={send} />);
+  const cycle = dev && <div className="panel mt-3" style={{ padding: 0, border: "none" }}><CycleCard t={t} ch={ch} deviceId={dev.device_id} canEdit={canControl} /></div>;
+  if (!wide) return (
+    <div data-testid="hmi-detail" className="fade-in space-y-3">
+      <button className="panel hmi-back font-head" onClick={onBack} data-testid="hmi-back"><ChevronLeft size={16} /> {t.hmiBack}</button>
+      <HmiChamberCard ch={ch} t={t} dev={dev} canControl={canControl} send={send} />
+      <div className="panel flex items-center gap-2" style={{ padding: "9px 14px", fontSize: 12, color: manual ? "var(--warn-text)" : "var(--muted)" }} data-testid="hmi-detail-hint">
+        <Info size={14} /> {manual ? t.hmiManualHint : t.hmiAutoHint}</div>
+      {vents}
+      {cycle}
+    </div>
+  );
   return (
     <div data-testid="hmi-detail" className="fade-in">
       <div className="hmi-detail-head mb-3">
@@ -69,12 +82,10 @@ export const HmiDetail = ({ t, ch, chambers, dev, canControl, send, setSelected,
         <div className="hmi-detail-col">
           <div className="panel flex items-center gap-2" style={{ padding: "9px 14px", fontSize: 12, color: manual ? "var(--warn-text)" : "var(--muted)" }} data-testid="hmi-detail-hint">
             <Info size={14} /> {manual ? t.hmiManualHint : t.hmiAutoHint}</div>
-          <VentRow label={t.curtainRightFull} k="curtain_right" ch={ch} t={t} manual={manual} canControl={canControl} send={send} />
-          <VentRow label={t.curtainLeftFull} k="curtain_left" ch={ch} t={t} manual={manual} canControl={canControl} send={send} />
-          <VentRow label={t.chimney} k="chimney" ch={ch} t={t} manual={manual} canControl={canControl} send={send} />
+          {vents}
         </div>
       </div>
-      {dev && <div className="mt-3"><CycleCard t={t} ch={ch} deviceId={dev.device_id} canEdit={canControl} /></div>}
+      {cycle}
     </div>
   );
 };

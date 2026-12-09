@@ -1,0 +1,34 @@
+{
+  "summary": "Frontend-only test of HMI/Classic layout fixes (Playwright, superadmin, chlodnia-01 3 chambers + kowalski-a 6 chambers, at 1920/1366/390). PASSED: layout-switch is in the header next to PL/EN on every tab and the choice survives a reload (localStorage 'layout'). HMI shows hmi-top-bar on Komory/Dane/Alarmy/Ustawienia with no status-bar; Classic shows status-bar everywhere plus the old ChamberScreen. HMI detail screen works: back button, chamber tabs, AUTO/RĘCZNY with confirm, 3 big tiles, hint, 3 vent rows with 0/-5/slider/+5/100 and CycleCard. In AUTO the controls are locked (slider disabled, toast shows the AUTO hint). In RĘCZNY, +5 x2 moved the chimney from 11% to 20% and 100% moved curtain_right towards 100 (simulator). 3 chambers at 1920 fill the width in 3 equal columns (474px each). Phone 390 has no horizontal overflow; it shows 1 card + chamber-switch, the detail is one column and the tabs scroll inside their own box. Copying thresholds saves the edited fields first (29.5/3100 reached all chambers) and was restored to 28/3000/empty. FAILED: (1) on desktop the layout switch still moves: x=1433 on HMI Komory vs x=973 on HMI Dane/Alarmy/Ustawienia and on every Classic tab at 1920 (1099 vs 696 at 1366). (2) In the HMI detail, CycleCard text is dark on dark in the orange, grass and sun themes. (3) With 6 chambers at 1366 the grid gives 4+2, leaving the right half of row 2 empty.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "App.js header / LayoutSwitch", "issue": "The switch moves when the layout or tab changes on desktop. Cause: App.js line 240 adds the class 'hmi-wide' (max-width 1480) only when hmi && view==='chambers'. Every other tab and the Classic layout use the 560px column, so the whole header (switch, PL/EN, logout) jumps. Measured at 1920: x=1433 on HMI Komory vs x=973 elsewhere; at 1366: 1099 vs 696. This is the user's complaint (a), still not fixed on desktop (phone 390 is fine, x=168 everywhere).", "selector": "[data-testid='layout-switch']", "priority": "HIGH"},
+      {"component": "HmiDetail > CycleCard", "issue": "Dark text on a dark background in the orange, grass and sun themes: 'Chów (wstawienie)', 'Brak aktywnego chowu', 'Woda'. The CycleCard root is '.reg-cell'. In these themes '.mobile-wrap' sets a dark --text and only '.panel/.sp-btn/.action-btn' switch back to light text. In Classic the card sits inside a .panel so it looks fine, but in HmiDetail it is a direct child of mobile-wrap. Measured in orange: text rgb(90,46,0) on bg rgb(31,15,4). Fix: wrap the card in HmiDetail line 77 with a '.panel', or add '.mobile-wrap .reg-cell' to the theme override rules in index.css lines 75/95/97.", "selector": "[data-testid='chamber-0-cycle']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "HMI grid, 6 chambers at 1366", "issues": ["repeat(auto-fit, minmax(300px,1fr)) gives 4 columns + 2 cards on row 2, so the right half of row 2 is empty. Consider 3 columns for 6 chambers (e.g. grid-template-columns: repeat(min(count, 3 or 4), 1fr) chosen by chamber count) so rows are balanced."]},
+      {"screen": "HMI Dane/Alarmy/Ustawienia on desktop", "issues": ["These tabs fall back to the 560px column while Komory is 1480px wide, so the HMI look is not the same across tabs on desktop. This is also the cause of the switch jump."]},
+      {"screen": "HMI detail on phone 390", "issues": ["The AUTO/RĘCZNY toggle (minWidth 230) wraps under the tabs at about 230px wide, not full width. Minor."]}
+    ],
+    "design_issues_note": "slate, green and amber contrast checked: all readable"
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Keep the header in the same place in both layouts and on every tab. Either apply 'hmi-wide' to mobile-wrap for every view (and maybe for classic too), or put the header in its own container whose width does not depend on view/layout.",
+    "Fix the CycleCard contrast in HmiDetail for the orange, grass and sun themes (wrap it in .panel or extend the theme overrides to .reg-cell).",
+    "Optional: balance the 6-chamber grid on desktop (3x2 instead of 4+2)."
+  ],
+  "critical_code_review_comments": [
+    "App.js line 240: the width class depends on view, which causes the header to jump (see ui_bugs).",
+    "HmiDetail VentRow: the useEffect deps are [ch.id, ch.mode, ch.manual?.[k]]. While in AUTO, v is not reset when ch[k] changes; harmless because it is locked, but the slider thumb can show an old value until the mode or chamber changes.",
+    "Detail tab 'on' class check: className includes 'font-head', so a substring test for 'on' always matches. Visually the active tab is correct; this only matters for tests."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "80%"},
+  "seed_data_creation": "None. Temporary changes, all restored: chlodnia-01 chamber 0 set to RĘCZNY and back to AUTO (curtain_right target 100 / chimney 20 sent while manual); chlodnia-01 thresholds set to 29.5/3100 via copy and restored to temp_max 28, co2_max 3000, temp_min/hum_max empty on all 3 chambers. kowalski-a not changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login works via fetch('/api/auth/login') inside the page and then a reload. Set localStorage layout/device before the reload. Chamber ids are 0-based (hmi-card-0). The theme is decided by user.theme (superadmin = slate); to check contrast, set document.documentElement.dataset.theme by hand. Measure the switch with bounding_box of [data-testid=layout-switch] on each nav-* tab in both layouts. One early screenshot showed the orange palette in Classic, probably another run changing the theme at the same time; not reproduced."
+}

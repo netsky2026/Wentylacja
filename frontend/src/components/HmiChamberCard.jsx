@@ -68,6 +68,6 @@ export const HmiChamberCard = ({ ch, t, dev, canControl, send, onDetails }) => (
       <Bar label={t.curtainLeftFull} value={ch.curtain_left} testid={`hmi-${ch.id}-curtain-left`} />
       <Bar label={t.chimney} value={ch.chimney} testid={`hmi-${ch.id}-chimney`} />
     </div>
-    <button className="hmi-details font-head" onClick={onDetails} data-testid={`hmi-${ch.id}-details`}>{t.hmiDetails} <ChevronRight size={16} /></button>
+    {onDetails && <button className="hmi-details font-head" onClick={onDetails} data-testid={`hmi-${ch.id}-details`}>{t.hmiDetails} <ChevronRight size={16} /></button>}
   </div>
 );

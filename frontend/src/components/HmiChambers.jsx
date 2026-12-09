@@ -19,12 +19,12 @@ export const HmiChambers = ({ t, chambers, ch, dev, canControl, send, setSelecte
   const wide = useWide();
   if (detail != null) {
     const c = chambers.find((x) => x.id === ch?.id) || chambers[0];
-    return <HmiDetail t={t} ch={c} chambers={chambers} dev={dev} canControl={canControl} send={send} setSelected={setSelected} onBack={() => setDetail(null)} />;
+    return <HmiDetail t={t} ch={c} chambers={chambers} dev={dev} canControl={canControl} send={send} setSelected={setSelected} onBack={() => setDetail(null)} wide={wide} />;
   }
   const open = (id) => { setSelected(id); setDetail(id); };
   const list = wide ? chambers : ch ? [ch] : [];
   return (
-    <div className="hmi-grid" data-testid="hmi-grid">
+    <div className="hmi-grid" data-testid="hmi-grid" style={{ "--cols": list.length <= 4 ? list.length : list.length % 4 === 0 ? 4 : 3 }}>
       {list.map((c) => <HmiChamberCard key={c.id} ch={c} t={t} dev={dev} canControl={canControl} send={send} onDetails={() => open(c.id)} />)}
     </div>
   );
