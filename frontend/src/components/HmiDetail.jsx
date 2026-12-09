@@ -17,7 +17,7 @@ export const HmiDetail = ({ t, ch, chambers, dev, canControl, send, setSelected,
       )}
     </div>
     <div className="hmi-detail-grid">
-      <HmiChamberCard ch={ch} t={t} dev={dev} canControl={canControl} send={send} />
+      <HmiChamberCard ch={ch} t={t} dev={dev} canControl={canControl} send={send} big={wide} />
       {dev && <CycleCard t={t} ch={ch} deviceId={dev.device_id} canEdit={canControl} />}
     </div>
   </div>

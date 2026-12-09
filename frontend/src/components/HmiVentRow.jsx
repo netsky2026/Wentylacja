@@ -15,7 +15,7 @@ export const HmiVentRow = ({ label, k, ch, t, canControl, send }) => {
     <div data-testid={`hmi-${ch.id}-vent-${k}`}>
       <div className="flex items-end justify-between" style={{ marginBottom: 6 }}>
         <span className="hmi-label">{label}</span>
-        <span className="font-head" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1 }}>{cur}<span className="hmi-unit">%</span></span>
+        <span className="font-head" style={{ fontSize: "calc(var(--k, 1) * 22px)", fontWeight: 700, lineHeight: 1 }}>{cur}<span className="hmi-unit">%</span></span>
       </div>
       <div className="hmi-bar"><div style={{ width: `${cur}%` }} /></div>
       <div className={`hmi-vent-ctl hmi-vent-ctl-sm ${canControl ? "" : "locked"}`}>
@@ -26,7 +26,7 @@ export const HmiVentRow = ({ label, k, ch, t, canControl, send }) => {
         <button onClick={() => go(v + 5)} data-testid={`hmi-${ch.id}-vent-${k}-plus`}>+5</button>
         <button onClick={() => go(100)} data-testid={`hmi-${ch.id}-vent-${k}-100`}>100%</button>
       </div>
-      {v !== cur && <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }} data-testid={`hmi-${ch.id}-vent-${k}-target`}>{t.hmiTarget}: {v}%</div>}
+      {v !== cur && <div style={{ fontSize: "calc(var(--k, 1) * 11px)", color: "var(--muted)", marginTop: 4 }} data-testid={`hmi-${ch.id}-vent-${k}-target`}>{t.hmiTarget}: {v}%</div>}
     </div>
   );
 };

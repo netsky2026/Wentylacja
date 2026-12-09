@@ -179,3 +179,4 @@ Termostat z histerezą, auto-chłodzenie, ręczne rozmrażanie, alarm gdy temp >
 - 2026-12-09: Szczegóły komory HMI na komputerze: po lewej ta sama karta komory co na ekranie głównym (AUTO/RĘCZNY, temp, CO₂, wilg., paski), po prawej sterowanie kurtynami/kominem, pod spodem chów.
 - 2026-12-09: HMI: nastawy ręczne (0/−5/suwak/+5/100) pokazują się w karcie komory po przełączeniu na RĘCZNY (ekran główny i szczegóły, HmiVentRow.jsx); szczegóły = sama karta komory (szer. maks. 440 px) + chów pod spodem, bez osobnego panelu sterowania.
 - 2026-12-09: Szczegóły komory HMI na komputerze = karta komory 1:1 rozciągnięta na całą szerokość (jedna kolumna), nastawy ręczne w karcie pod paskami, chów pod kartą (wybór użytkownika).
+- 2026-12-09: Szczegóły komory HMI (komputer): karta powiększona (klasa .hmi-card-big, zmienna --k=1.9 skalująca czcionki, większe paski, przyciski i odstępy) zamiast samego rozciągnięcia; ekran główny bez zmian.

@@ -9,7 +9,7 @@ const Bar = ({ label, value, testid }) => {
     <div data-testid={testid}>
       <div className="flex items-end justify-between" style={{ marginBottom: 6 }}>
         <span className="hmi-label">{label}</span>
-        <span className="font-head" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1 }}>{v}<span className="hmi-unit">%</span></span>
+        <span className="font-head" style={{ fontSize: "calc(var(--k, 1) * 22px)", fontWeight: 700, lineHeight: 1 }}>{v}<span className="hmi-unit">%</span></span>
       </div>
       <div className="hmi-bar"><div style={{ width: `${v}%` }} /></div>
     </div>
@@ -19,7 +19,7 @@ const Bar = ({ label, value, testid }) => {
 const Tile = ({ icon, label, value, unit, warn, testid }) => (
   <div className="hmi-tile" data-testid={testid}>
     <span className="hmi-label flex items-center gap-1">{icon}{label}</span>
-    <span className="font-head" style={{ fontSize: 26, fontWeight: 700, lineHeight: 1.1, color: warn ? "var(--accent)" : "var(--text)" }}>
+    <span className="font-head" style={{ fontSize: "calc(var(--k, 1) * 26px)", fontWeight: 700, lineHeight: 1.1, color: warn ? "var(--accent)" : "var(--text)" }}>
       {value}<span className="hmi-unit">{unit}</span></span>
   </div>
 );
@@ -43,10 +43,10 @@ export const ModeToggle = ({ ch, t, dev, canControl, send }) => {
   );
 };
 
-export const HmiChamberCard = ({ ch, t, dev, canControl, send, onDetails }) => (
-  <div className={`panel hmi-card fade-in ${ch.alarm ? "hmi-alarm" : ""} ${ch.on ? "" : "hmi-off"}`} data-testid={`hmi-card-${ch.id}`}>
+export const HmiChamberCard = ({ ch, t, dev, canControl, send, onDetails, big }) => (
+  <div className={`panel hmi-card fade-in ${big ? "hmi-card-big" : ""} ${ch.alarm ? "hmi-alarm" : ""} ${ch.on ? "" : "hmi-off"}`} data-testid={`hmi-card-${ch.id}`}>
     <div className="flex items-center justify-between">
-      <span className="font-head" style={{ fontSize: 22, fontWeight: 700, letterSpacing: "0.02em", textTransform: "uppercase" }}>{chName(t, dev, ch.id)}</span>
+      <span className="font-head" style={{ fontSize: "calc(var(--k, 1) * 22px)", fontWeight: 700, letterSpacing: "0.02em", textTransform: "uppercase" }}>{chName(t, dev, ch.id)}</span>
       <span className={`hmi-badge ${ch.alarm ? "bad" : ch.on ? "ok" : ""}`} data-testid={`hmi-${ch.id}-badge`}>
         <i />{ch.alarm ? t.alarm : ch.on ? "OK" : t.off}</span>
     </div>
@@ -54,9 +54,9 @@ export const HmiChamberCard = ({ ch, t, dev, canControl, send, onDetails }) => (
     <div className="hmi-tile" style={{ padding: "14px 16px" }}>
       <span className="hmi-label flex items-center gap-1"><Thermometer size={12} /> {t.tempLabel}</span>
       <div className="flex items-end justify-between">
-        <span className="font-head" data-testid={`hmi-${ch.id}-temp`} style={{ fontSize: 56, fontWeight: 700, lineHeight: 1, color: ch.temp_alarm ? "var(--accent)" : "var(--text)" }}>
-          {ch.temp?.toFixed(1)}<span className="hmi-unit" style={{ fontSize: 20 }}>°C</span></span>
-        <span className="flex items-center gap-1" style={{ fontSize: 12, color: "var(--muted)", marginBottom: 6 }} data-testid={`hmi-${ch.id}-setpoint`}>
+        <span className="font-head" data-testid={`hmi-${ch.id}-temp`} style={{ fontSize: "calc(var(--k, 1) * 56px)", fontWeight: 700, lineHeight: 1, color: ch.temp_alarm ? "var(--accent)" : "var(--text)" }}>
+          {ch.temp?.toFixed(1)}<span className="hmi-unit" style={{ fontSize: "calc(var(--k, 1) * 20px)" }}>°C</span></span>
+        <span className="flex items-center gap-1" style={{ fontSize: "calc(var(--k, 1) * 12px)", color: "var(--muted)", marginBottom: 6 }} data-testid={`hmi-${ch.id}-setpoint`}>
           <Target size={12} /> {ch.setpoint?.toFixed(1)}°C</span>
       </div>
     </div>

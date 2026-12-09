@@ -443,3 +443,16 @@ input[type=checkbox] { accent-color: var(--primary); }
   .hmi-detail-head .hmi-tabs { flex: 0 1 auto; }
   .hmi-detail-head > div:last-child { margin-left: auto; }
 }
+
+.hmi-card-big { --k: 1.9; padding: 28px 32px; gap: 22px; }
+.hmi-card-big .hmi-label { font-size: 15px; }
+.hmi-card-big .hmi-unit { font-size: 20px; }
+.hmi-card-big .hmi-tile { padding: 18px 22px; gap: 8px; border-radius: 16px; }
+.hmi-card-big .hmi-bar { height: 18px; }
+.hmi-card-big .hmi-seg button { padding: 20px 6px; font-size: 24px; }
+.hmi-card-big .hmi-badge { font-size: 16px; padding: 7px 16px; }
+.hmi-card-big .hmi-badge i { width: 11px; height: 11px; }
+.hmi-card-big svg { width: 18px; height: 18px; }
+.hmi-card-big .hmi-vent-ctl-sm { grid-template-columns: 90px 80px 1fr 80px 100px; gap: 10px; margin-top: 14px; }
+.hmi-card-big .hmi-vent-ctl-sm button { padding: 14px 0; font-size: 18px; }
+.hmi-card-big .hmi-vent-ctl input[type=range] { height: 28px; }
