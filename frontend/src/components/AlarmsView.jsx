@@ -42,10 +42,10 @@ export default function AlarmsView({ t, dev, canAck, tick }) {
     try { await axios.post(`${API}/alarms/${a.id}/ack`); toast.success(t.alarmAcked); load(); } catch (e) { toast.error(t.saveFailed); }
   };
   if (!dev) return null;
-  const sel = { fontSize: 13, flex: 1, minWidth: 0 };
+  const sel = { fontSize: 13, flex: "1 1 200px", minWidth: 0 };
   return (
     <div className="space-y-3" data-testid="alarms-view">
-      <div className="panel flex gap-2" style={{ padding: 10 }}>
+      <div className="panel flex flex-wrap gap-2" style={{ padding: 10 }}>
         <select className="num-input" style={sel} value={chamber} onChange={(e) => setChamber(e.target.value)} data-testid="alarms-filter-chamber">
           <option value="">{t.alarmAllChambers}</option>
           {Array.from({ length: dev.chambers }, (_, i) => <option key={i} value={i}>{chName(t, dev, i)}</option>)}

@@ -392,7 +392,7 @@ def sanitize_state(p, device_id: str) -> Optional[dict]:
         chambers.append(out)
     plant_in = p.get("plant") if isinstance(p.get("plant"), dict) else {}
     plant = {k: float(plant_in[k]) for k in PLANT_FIELDS if _num(plant_in.get(k))}
-    if _num(plant_in.get("season")) and int(plant_in["season"]) in (0, 1, 2):
+    if _num(plant_in.get("season")) and plant_in["season"] in (0, 1, 2):
         plant["season"] = int(plant_in["season"])
     return {"device_id": device_id, "model": str(p.get("model", ""))[:64], "chambers": chambers, "plant": plant, "ts": now_iso()}
 
@@ -1585,6 +1585,7 @@ async def set_season(device_id: str, body: SeasonIn, user: dict = Depends(requir
     device_or_404(user, device_id)
     await db.devices.update_one({"device_id": device_id}, {"$set": {"season": body.season}})
     DEVICES[device_id]["season"] = body.season
+    await broadcast({"type": "devices_changed", "device_id": device_id}, DEVICES[device_id]["client_id"])
     names = {0: "zima", 1: "przejściowy", 2: "lato", None: "brak"}
     await log_event("info", f"{dev_label(device_id)}: sezon ustawiony ręcznie – {names[body.season]}", {"user": user["email"]}, device_id)
     return {"season": body.season}

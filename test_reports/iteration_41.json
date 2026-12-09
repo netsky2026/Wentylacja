@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the Alarmy tab and the season feature, backend and frontend. Backend: wrote a 7-test pytest suite and all 7 pass. It covers a temp alarm opening within 5s after lowering temp_max on kowalski-a, no duplicate rows, the alarm closing after the threshold is restored, the chamber/kind filters, 422 for an unknown kind, 404 for an unknown or other-farm device, 401 without login, ack rules (viewer 403, other farm 404, bad id 404, the first ack sticks and later acks do not overwrite it), and the season endpoint (viewer 403, other farm 404, 3 or -1 rejected with 422, 0/2/null saved, 'season' returned in the device list). I also tested the offline alarm for real by turning off the chlodnia-01 simulator (PATCH simulated=false) and turning it back on: the offline alarm (chamber null) opened after about 40s and closed about 10s after the controller came back. Frontend: Playwright at 1920 and 390px as superadmin and as a viewer created through the access-new-* form (deleted afterwards). All requested UI flows work. Only design notes and small code-review points found.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "sanitize_state plant.season", "issue": "int(plant_in['season']) cuts fractions, so a PLC value of 1.7 is accepted as 1 instead of being rejected"},
+    {"endpoint": "PUT /api/devices/{id}/season", "issue": "Sends no WS message, so other open sessions only see the manual season after loadDevices or a reload"},
+    {"endpoint": "alarm_notifier", "issue": "Skips offline devices, so a temp/co2 alarm whose threshold is raised while the controller is offline stays open until it comes back online (acceptable, but worth knowing)"}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "App.js render order", "issue": "view==='alarms' is only reached when chambers.length > 0. If a device has no state yet (for example after a backend restart while the controller is offline), the Alarmy tab shows 'waiting for data' instead of the alarms list, so the offline alarm cannot be seen or acked exactly when it matters. Move the alarms branch above the chambers.length===0 check.", "selector": "[data-testid=alarms-view]", "priority": "MEDIUM"},
+      {"component": "HmiTopBar hmi-alarms chip", "issue": "When the device is offline the nav badge shows 1 (offline counted) but the hmi-alarms chip shows 'OK'. The two counts do not match.", "selector": "[data-testid=hmi-alarms]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Desktop 1920, HMI layout, Alarmy and Dane tabs", "issues": ["The content column is narrow (~530px) on non-chamber views, but the HMI top bar chips overflow out of the panel (panel right edge 1226px, last chip right edge 1579px, scrollWidth 884 vs clientWidth 530). The season, power and clock chips are drawn outside the panel border. Either widen the container for these views or wrap the chips."]},
+      {"screen": "Alarmy filters at 390px", "issues": ["Filter labels are cut off: 'Wszystkie komory' / 'Wszystkie rodzaj…'. Consider stacking the two selects or using shorter labels ('Komory: wszystkie', 'Rodzaj: wszystkie')."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration41_alarms_season.py", "/app/backend/tests/it41_offline_check.py", "/app/test_reports/pytest/pytest_iter41.xml"],
+  "action_items": [
+    "Render AlarmsView even when the device has no chambers/state yet (offline device after a restart).",
+    "Fix the HMI top bar overflowing its panel on desktop for non-chamber views (Alarmy/Dane).",
+    "Optional: include the offline state in the hmi-alarms chip count so it matches nav-alarms-badge.",
+    "Optional: shorter or stacked filter labels at 390px; reset the chamber filter when the device changes; broadcast a WS message on a season change; reject non-integer PLC season values."
+  ],
+  "critical_code_review_comments": [
+    "AlarmsView keeps the chamber filter state when switching devices. Switching from kowalski-a with chamber 5 selected to the 3-chamber chlodnia-01 leaves a value that has no option, and the list is filtered to an empty result.",
+    "OPEN_ALARMS is an in-memory set loaded at startup. This is fine with a single worker; with several uvicorn workers it would open duplicate alarms.",
+    "The history query is capped at 500 rows with no pagination (fine for 30 days).",
+    "ack_by stores the user's name or else the email; the UI shows it as is."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration41_alarms_season.py", "/app/backend/tests/it41_offline_check.py"],
+  "success_rate": {"backend": "100% (7/7 pytest + offline open/close verified twice)", "frontend": "100% of requested flows; 2 minor UI bugs + 2 design notes"},
+  "seed_data_creation": "Temporary TEST users (3 via API in pytest, 1 viewer via UI) were all deleted. The 5 alarm records my tests created (kowalski-a ch 1/3/4 temp, 2x chlodnia-01 offline) were deleted by id. Restored: kowalski-a thresholds 28/3000 on all chambers, season null, chlodnia-01 simulated=true (checked in the DB). The pre-existing alarms (ch 2 acked, ch 1 unacked) were kept. Side effects: event-log entries for the threshold/season changes and the chlodnia offline/online events. Temp alarm emails/SMS (mocked) may have gone to the Kowalski recipients through the existing notifier. The offline notification was not sent, because the controller was offline for under 5 minutes.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with '-n 0' (pytest.ini forces xdist). The offline alarm can be triggered by PATCH /api/devices/chlodnia-01 {simulated:false}; it opens after ~40s. Always restore simulated:true (it41_offline_check.py does this in a finally block; HOLD=<sec> env var keeps it offline longer). Temp alarm: PUT thresholds temp_max 5, then restore 28/3000. Chamber index N shows as 'Komora N+1'."
+}

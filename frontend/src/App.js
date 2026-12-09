@@ -121,6 +121,8 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
       setBrokerConnected((await axios.get(`${API}/health`)).data.broker_connected);
     } catch (e) { /* noop */ }
   }, []);
+  const loadDevicesRef = useRef(loadDevices);
+  loadDevicesRef.current = loadDevices;
 
   const dev = devices?.find((d) => d.device_id === deviceId) || devices?.find((d) => d.online) || devices?.[0];
   useEffect(() => {
@@ -204,6 +206,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
         const msg = JSON.parse(e.data);
         if (msg.type === "state") setStates((p) => ({ ...p, [msg.payload.device_id]: msg.payload }));
         else if (msg.type === "alarms_changed") setAlarmTick((x) => x + 1);
+        else if (msg.type === "devices_changed") loadDevicesRef.current?.();
         else if (msg.type === "event") {
           const ev = msg.event;
           if (!ev.device_id || ev.device_id === devRef.current) setEvents((p) => [ev, ...p].slice(0, 50));
@@ -299,10 +302,10 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
             notifPerm={notifPerm} requestNotif={requestNotif} config={config} onConfigSaved={setConfig}
             user={user} onLogout={onLogout} canControl={canControl} dev={dev} reloadDevices={() => { loadDevices(); loadBrand(); }}
             onUserChange={onUserChange} clientTheme={brand.theme} site={site} reloadSite={reloadSite} />
-        </>) : chambers.length === 0 ? (
-          <div className="panel panel-pad" style={{ color: "var(--muted)", textAlign: "center", fontSize: 13 }}>{dev ? t.waitingData : "…"}</div>
-        ) : view === "alarms" ? (
+        </>) : view === "alarms" ? (
           <AlarmsView t={t} dev={dev} canAck={canControl} tick={alarmTick} />
+        ) : chambers.length === 0 ? (
+          <div className="panel panel-pad" style={{ color: "var(--muted)", textAlign: "center", fontSize: 13 }}>{dev ? t.waitingData : "…"}</div>
         ) : view === "chambers" && hmi ? (
           <HmiChambers t={t} chambers={chambers} ch={ch} dev={dev} canControl={canControl} send={send} setSelected={setSelected}
             detail={detail} setDetail={setDetail} canRename={["admin", "superadmin"].includes(user.role)} onRenamed={loadDevices} />

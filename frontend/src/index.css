@@ -408,10 +408,10 @@ input[type=checkbox] { accent-color: var(--primary); }
 .hmi-alarm-chip { color: var(--accent); border-color: rgba(248,81,73,0.45); background: rgba(248,81,73,0.12); }
 .hmi-alarm-chip .font-head { color: var(--accent); }
 @media (min-width: 1024px) {
-  .hmi-top { flex-direction: row; align-items: center; justify-content: space-between; }
-  .hmi-top-chips { justify-content: flex-end; flex-wrap: nowrap; }
-  .hmi-top-chips .hmi-chip { flex: 0 0 auto; }
-  .hmi-top-id { gap: 18px; }
+  .hmi-wide .hmi-top { flex-direction: row; align-items: center; justify-content: space-between; }
+  .hmi-wide .hmi-top-chips { justify-content: flex-end; flex-wrap: nowrap; }
+  .hmi-wide .hmi-top-chips .hmi-chip { flex: 0 0 auto; }
+  .hmi-wide .hmi-top-id { gap: 18px; }
 }
 
 .nav-badge { position: absolute; top: -6px; right: -10px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent);

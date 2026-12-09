@@ -25,7 +25,7 @@ const n1 = (v) => v.toFixed(1).replace(".", ",");
 
 export const HmiTopBar = ({ t, dev, state, online, brokerConnected, canControl, onChanged, onAlarms }) => {
   const p = state?.plant || {};
-  const alarms = (state?.chambers || []).filter((c) => c.alarm).length;
+  const alarms = (state?.chambers || []).filter((c) => c.alarm).length + (dev && !online ? 1 : 0);
   return (
     <div className="panel hmi-top mb-3" data-testid="hmi-top-bar">
       <div className="hmi-top-id">
