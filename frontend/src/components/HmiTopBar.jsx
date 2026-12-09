@@ -22,7 +22,7 @@ const Clock = () => {
 
 const n1 = (v) => v.toFixed(1).replace(".", ",");
 
-export const HmiTopBar = ({ t, dev, state, online, brokerConnected, picker }) => {
+export const HmiTopBar = ({ t, dev, state, online, brokerConnected }) => {
   const p = state?.plant || {};
   const alarms = (state?.chambers || []).filter((c) => c.alarm).length;
   return (
@@ -37,16 +37,15 @@ export const HmiTopBar = ({ t, dev, state, online, brokerConnected, picker }) =>
             {!brokerConnected ? t.brokerDisconnected : online ? t.deviceOnline : t.deviceOffline}
           </div>
         </div>
-        {picker}
+        <div className={`hmi-chip ${alarms ? "hmi-alarm-chip" : "hmi-ok-chip"}`} data-testid="hmi-alarms">
+          <Bell size={18} /><span className="font-head" style={{ fontSize: 22, fontWeight: 700 }}>{alarms || "OK"}</span>
+        </div>
       </div>
       <div className="hmi-top-chips">
         {p.out_temp != null && <Chip icon={<Thermometer size={16} />} label={t.outTemp} value={n1(p.out_temp)} unit="°C" testid="hmi-out-temp" />}
         {p.rain_mm != null && <Chip icon={<CloudRain size={16} />} label={t.rain} value={n1(p.rain_mm)} unit="mm" testid="hmi-rain" />}
         {p.wind_ms != null && <Chip icon={<Wind size={16} />} label={t.wind} value={n1(p.wind_ms)} unit="m/s" testid="hmi-wind" />}
         {p.power_kw != null && <Chip icon={<Zap size={16} />} label={t.ppTitle} value={n1(p.power_kw)} unit="kW" testid="hmi-power" />}
-        <div className={`hmi-chip ${alarms ? "hmi-alarm-chip" : "hmi-ok-chip"}`} data-testid="hmi-alarms">
-          <Bell size={18} /><span className="font-head" style={{ fontSize: 22, fontWeight: 700 }}>{alarms || "OK"}</span>
-        </div>
         <Clock />
       </div>
     </div>

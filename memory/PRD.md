@@ -168,3 +168,4 @@ Termostat z histerezą, auto-chłodzenie, ręczne rozmrażanie, alarm gdy temp >
 - Karta „Prąd chlewni” (aktualna moc + licznik) nad belką komór w zakładkach Komory i Dane.
 - Deploy: update.sh restartuje Mosquitto tylko przy zmianie jego konfiguracji; cotygodniowy cron używa refresh-cert.sh (kopiuje cert + SIGHUP, bez rozłączania PLC); update.sh sam podmienia stary wpis crona.
 - TimeRange: osobne pola daty i godziny (zamiast datetime-local, który nie działał na niektórych urządzeniach).
+- Wygląd „Panel HMI” (domyślny, przełącznik Klasyczny/Panel HMI w Ustawieniach, localStorage): HmiTopBar (pogoda z PLC out_temp/rain_mm/wind_ms, prąd, alarmy, zegar), HmiChamberCard (AUTO/RĘCZNY z potwierdzeniem, temp, CO₂, wilgotność, paski kurtyn/komina, Szczegóły), komputer: wszystkie komory obok siebie, telefon: wybór z belki. Nowy motyw „slate”. Iteracja 40: frontend 100%.

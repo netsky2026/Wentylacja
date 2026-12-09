@@ -1,0 +1,44 @@
+{
+  "summary": "Frontend tests of the HMI layout redesign (backend skipped except quick curl checks of theme/plc-scale). Tested with Playwright at desktop 1600px, tablet 768px and phone 390px, logged in as superadmin and as a temporary TEST viewer. Everything requested works: the layout card (stored in localStorage, defaults to hmi), the classic layout, the HMI top bar with the clock ticking, the 6- and 3-chamber grids, the phone chamber bar, card contents, details/back, the mode toggle (confirm, dismiss, accept, same-mode no-op, viewer toast, on=0 toast), the Data and Settings tabs, the slate theme, PLC scale fields and EN translations. No functional bugs found, only small design notes.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "HMI top bar on phone 390px and tablet 768px", "issues": ["The chips row (.hmi-top-chips) scrolls sideways. At 390px the power, alarm-count and clock chips are pushed off screen, so a user can miss an active alarm without scrolling. Suggest wrapping the chips or moving hmi-alarms to the first row next to the device name."]},
+      {"screen": "HMI card when the chamber is off", "issues": ["opacity 0.8 on .hmi-card lets the orange/grass/sun app-bg gradient show through, so the card looks washed-out/brownish instead of clearly 'off'. Suggest a muted border/greyscale instead of opacity."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: make the HMI top-bar alarm chip visible on phone without scrolling (wrap the chips or pin hmi-alarms).",
+    "Optional: replace window.confirm in ModeToggle with the app's styled confirm dialog (shadcn AlertDialog) to match the HMI look; the native dialog works but is unstyled.",
+    "Optional: ModeToggle does not check device online status, so a set_mode can be queued to an offline controller. Consider a toast (deviceOffline) like the on=0 case."
+  ],
+  "critical_code_review_comments": [
+    "HmiTopBar takes a 'picker' prop that App.js never passes (dead prop).",
+    "ModeToggle has no pending state; the card switches only when the next WS state arrives (~1-2s on the simulator). Acceptable, but a spinner/pending state would avoid double taps.",
+    "useWide (matchMedia 1024px) and CSS @media 1024px are in sync: the grid shows all chambers only on wide screens and the chamber bar is hidden there."
+  ],
+  "verified": [
+    "Default layout is hmi when localStorage 'layout' is null. layout-classic saves 'classic' and survives reload. Classic shows status-bar, chamber-switch, chamber-switch-power and chamber-0-screen with max-width 560px and no hmi-top-bar.",
+    "Desktop 1600px HMI: hmi-device-name 'TUCZARNIA A · 6 KOM.', hmi-online, hmi-out-temp 8,0°C, hmi-rain 0,0mm, hmi-wind, hmi-power, hmi-alarms 'OK' (and '2' with 2 mocked alarms), clock ticking. hmi-card-0..5 laid out 4+2, no chamber-switch, no horizontal overflow. chlodnia-01 shows 3 cards.",
+    "Phone 390px: chamber-switch shown and 1 card; chamber-tab-2 shows only hmi-card-2. Tablet 768px also uses the single-card mode.",
+    "Card shows badge OK/ALARM/WYŁ., temp, setpoint, co2, humidity and curtain-right/curtain-left/chimney % bars. temp_alarm turns the temperature red and the alarm card gets a red border.",
+    "Details opens hmi-detail with chamber-N-screen (the ChamberScreen controls); hmi-back returns to the grid.",
+    "Mode toggle: dismissing the dialog sends no command. Accepting sends POST {type:set_mode, chamber:1, value:manual} and the card shows RĘCZNY active. Clicking the already-active mode shows no dialog. Chamber 2 was reverted to AUTO; all modes confirmed auto at the end.",
+    "Viewer: toast 'Brak uprawnień do sterowania', no dialog, no request.",
+    "on=0 (mocked via XHR patch): badge WYŁ., chamberOffHint toast, no dialog, no request.",
+    "Data tab: hmi-top-bar and chamber-switch shown, no status-bar. Settings tab: status-bar and layout-card shown, no hmi-top-bar.",
+    "Slate theme: option 'Panel HMI (grafit + mięta)' is listed. Selecting it gave PUT /auth/preferences 200 and data-theme=slate; restored to orange (PUT 200). PATCH client theme=slate gave 200 and branding returned slate; restored to green. PUT preferences with theme 'bogus' gave 422.",
+    "GET /plc-scale includes out_temp 10, rain_mm 1, wind_ms 1. plc-scale-out_temp/-rain_mm/-wind_ms selects render in Settings. If rain_mm/wind_ms are missing from plant, those chips are hidden.",
+    "EN translations of HMI strings are present (DETAILS/MANUAL)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped; spot checks OK)", "frontend": "100%"},
+  "seed_data_creation": "Temporarily created viewer test_viewer_hmi@example.com (id 6b18f51fbbef8adc1d818e7b) for the Ferma Kowalski client; deleted at the end (200).",
+  "data_changes_note": "Superadmin user theme was orange at start. My run restored it to orange (confirmed data-theme=orange, PUT 200). Later, outside my runs, it changed: a screenshot showed a green/lime theme, and at the end GET /auth/me returns theme 'slate'. Backend logs show extra PUT /auth/preferences calls that were not mine, so this is likely concurrent activity by another agent. I did not override it. Please verify the superadmin theme is what you intend (original: orange). Marco Polo client theme restored to green; Ferma Kowalski client theme (amber) untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "HMI layout fully verified in iteration 40. To simulate on=0 or alarms in the UI, use add_init_script that stubs WebSocket and patches XMLHttpRequest responseText for /api/devices; page.route + route.fetch lost the auth cookies (401). The CommandIn regex does not allow chamber_power, so on=0 cannot be set via the API."
+}

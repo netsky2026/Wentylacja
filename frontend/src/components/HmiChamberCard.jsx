@@ -43,7 +43,7 @@ export const ModeToggle = ({ ch, t, dev, canControl, send }) => {
 };
 
 export const HmiChamberCard = ({ ch, t, dev, canControl, send, onDetails }) => (
-  <div className={`panel hmi-card fade-in ${ch.alarm ? "hmi-alarm" : ""}`} data-testid={`hmi-card-${ch.id}`} style={{ opacity: ch.on ? 1 : 0.8 }}>
+  <div className={`panel hmi-card fade-in ${ch.alarm ? "hmi-alarm" : ""} ${ch.on ? "" : "hmi-off"}`} data-testid={`hmi-card-${ch.id}`}>
     <div className="flex items-center justify-between">
       <span className="font-head" style={{ fontSize: 22, fontWeight: 700, letterSpacing: "0.02em", textTransform: "uppercase" }}>{chName(t, dev, ch.id)}</span>
       <span className={`hmi-badge ${ch.alarm ? "bad" : ch.on ? "ok" : ""}`} data-testid={`hmi-${ch.id}-badge`}>
