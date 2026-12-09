@@ -296,6 +296,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
           <ChamberSwitch chambers={chambers} selected={ch?.id} setSelected={setSelected} t={t} dev={dev} plant={hmi ? null : state?.plant} />
         )}
 
+        <div className={hmi && wide && view !== "chambers" ? "hmi-zoom" : ""} data-testid="view-content">
         {devices && devices.length === 0 && view !== "settings" ? (
           user.role === "superadmin" ? (
             <div className="panel panel-pad" data-testid="no-devices-admin" style={{ textAlign: "center" }}>
@@ -329,6 +330,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
         ) : (
           <DataView t={t} ch={ch} deviceId={devId} plant={state?.plant} history={history} plantHistory={plantHistory} events={events} dev={dev} isSuper={user.role === "superadmin"} />
         )}
+        </div>
       </div>
       <BottomNav view={view} setView={setView} t={t} showOverview={(devices?.length || 0) > 1}
         alarmCount={(state?.chambers || []).filter((c) => c.alarm).length + (dev && !online ? 1 : 0)} />

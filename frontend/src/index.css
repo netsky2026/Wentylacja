@@ -440,7 +440,7 @@ input[type=checkbox] { accent-color: var(--primary); }
 .hmi-vent-ctl-sm button { padding: 7px 0; font-size: 12px; }
 @media (min-width: 760px) {
   .hmi-detail-grid { grid-template-columns: 1fr; }
-  .hmi-detail-head .hmi-tabs { flex: 0 1 auto; }
+  .hmi-detail-head .hmi-tabs { flex: 1 1 auto; }
   .hmi-detail-head > div:last-child { margin-left: auto; }
 }
 
@@ -456,3 +456,9 @@ input[type=checkbox] { accent-color: var(--primary); }
 .hmi-card-big .hmi-vent-ctl-sm { grid-template-columns: 90px 80px 1fr 80px 100px; gap: 10px; margin-top: 14px; }
 .hmi-card-big .hmi-vent-ctl-sm button { padding: 14px 0; font-size: 18px; }
 .hmi-card-big .hmi-vent-ctl input[type=range] { height: 28px; }
+.hmi-tabs-big button { flex: 1 1 0; padding: 14px 16px; font-size: 16px; }
+.hmi-step { display: flex; gap: 8px; margin-left: auto; }
+.hmi-step button { display: inline-flex; align-items: center; gap: 4px; padding: 10px 14px; border-radius: 12px; font-size: 13px; font-weight: 700; color: var(--text); cursor: pointer; }
+.hmi-step button:disabled { opacity: 0.35; cursor: default; }
+@media (max-width: 759px) { .hmi-step-txt { display: none; } .hmi-step button { padding: 10px 16px; } }
+@media (min-width: 760px) { .hmi-zoom { zoom: 1.3; } }
