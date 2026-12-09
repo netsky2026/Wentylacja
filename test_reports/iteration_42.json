@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the 4 new features in the backend and the UI. Backend: 7 of 7 pytest tests pass. They cover the alarm XLSX (9 columns, chamber/kind filters, escalation column, viewer gets 200, other farm gets 404, bad date range gets 422), copying thresholds (all 6 chambers updated in the DB, viewer 403, other farm 404, bad chamber 404), the escalation config (operator/viewer 403, delay 4 and 61 give 422, an invalid phone gives 422, phones are normalised and deduplicated, the token is stored encrypted and never returned, an omitted token is kept, an empty token removes it) and the escalation logic. For the logic I inserted my own TEST_ alarms with a backdated start: one SMS per phone in list order, status not_configured, event log line 'Eskalacja alarmu → ... (not_configured) (SMS nieskonfigurowany...)'. Escalation stops when the list runs out, and acknowledging the alarm stops further SMS even after I backdated it again. UI, using Playwright as superadmin: at 1920 and 1280 the HMI shows 4 chamber cards per row, at 800 it shows 2 per row, at 390 one card plus chamber-switch. The Alarmy export panel defaults to the last 30 days and downloads kowalski-a_alarmy_YYYYMMDD-YYYYMMDD.xlsx in the app; the href carries the chamber/kind filters. Threshold copy: 6 buttons, Polish confirm dialog, 'Progi skopiowane' toast, and all 6 chambers' fields update in the UI. Escalation card: an invalid number shows the toast 'Niepoprawny numer: abc12', add/move up/delete/delay all work and the 'po X min' labels recalculate, the token field is a password field, the status changes from the mock text to 'SMS-y wychodzą naprawdę' and back after removing the token, and everything persists after a reload. Auth checks: the hash starts with $2b$, httpOnly cookies are set, and CORS uses an explicit origin with credentials.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "escalate_alarms (background)", "issue": "Catch-up burst: `due` is counted from alarm start, so if escalation is turned on while an alarm is already older than N×delay (or after a backend restart), every remaining phone gets an SMS about 30s apart instead of one every delay_min. Confirmed: a TEST alarm backdated by 11 min with delay 5 sent to both phones within about 30s. Suggested fix: store last_escalation_at on the alarm and require now - last >= delay."},
+      {"endpoint": "escalate_alarms", "issue": "Turning escalation on also escalates old, long-open unacknowledged alarms (for example offline alarms that have been open for days). Consider escalating only alarms that started after escalation was enabled, or capping the alarm's age."},
+      {"endpoint": "GET /api/alarms/xlsx", "issue": "The period filter only checks `start`, so an alarm that started before the period and is still open or ended inside it is left out. Unlike /api/alarms, `kind` is not checked against ALARM_KINDS (an unknown kind just returns an empty file, not 422)."},
+      {"endpoint": "PUT /api/alarm-escalation", "issue": "Phones are saved exactly as typed: '500100200' has no +48 while '+48600100200' does. SMSAPI accepts both, but normalising to E.164 would be cleaner. Saving a token does not check it, yet the UI then says 'SMS-y wychodzą naprawdę'."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Settings > copy thresholds", "issue": "Copy uses the saved server thresholds. If the user has unsaved edits in the chamber's fields, they are silently thrown away: I typed 25 in threshold-1-temp, clicked copy, and 26.5 (the saved value) was copied and shown. Either save first or disable copy while there are unsaved changes.", "affected_selectors": ["[data-testid^='threshold-'][data-testid$='-copy']"]}
+    ],
+    "design_issues": [
+      {"screen": "Chambers HMI layout switch", "issues": ["The inactive 'Klasyczny' segment label is dark brown on a dark background, so contrast is very low."]},
+      {"screen": "Alarmy export / TimeRange", "issues": ["Uses the browser's native date/time inputs (shows 12:00 AM in an en-US browser), not a shadcn calendar. This matches the existing TimeRange component."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration42_escalation_xlsx_copy.py", "/app/backend/tests/restore_it42.py", "/app/test_reports/pytest/pytest_iter42.xml"],
+  "action_items": [
+    "Optional: throttle escalation by last_escalation_at so SMS never go out faster than delay_min (no catch-up burst)",
+    "Optional: on copy thresholds, save or warn about unsaved field edits",
+    "Optional: XLSX period should include alarms that overlap the period; validate kind"
+  ],
+  "critical_code_review_comments": [
+    "escalate_alarms runs one find_one(alarm_settings) per open alarm every 30s. Fine at this scale; could cache per client.",
+    "The escalation SMS text says 'niepotwierdzony {due*delay} min', which can exceed the real time during a catch-up.",
+    "EscalationCard: the sender field is saved by any save (toggle, delay, phone add), not only by 'Zapisz'. Acceptable, but an invalid sender typed there blocks the other saves with a 422 toast."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration42_escalation_xlsx_copy.py", "/app/backend/tests/restore_it42.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary TEST_ users (viewer/oper/adm/mpop) and TEST_ alarm docs inserted into Mongo; all deleted by id. Restored afterwards: escalation for Ferma Kowalski set to enabled=false, phones=[], sender='', token removed (delay 5); thresholds for all 6 kowalski-a chambers set to temp_max 28, co2_max 3000, temp_min/hum_max null. Escalation and event-log entries made by the tests remain in alarm_notifications and plc_events (log data).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: REACT_APP_BACKEND_URL=... pytest tests/test_iteration42_escalation_xlsx_copy.py -p no:xdist -o addopts=''. The escalation test inserts alarms with chamber=None and kind test_esc/test_esc2 directly into Mongo, so real alarm_close cannot touch them. It takes about 80s because the notifier ticks every 30s. After running, run tests/restore_it42.py to restore escalation and thresholds. One real kowalski-a temp alarm from 07:31 (not from these tests) already has 1 escalation entry.",
+  "rca of the issue": "Catch-up burst: due = elapsed // delay is compared with the number already sent, and each 30s tick sends at most one SMS. Once elapsed is greater than or equal to len(phones)×delay, every remaining phone is due at once and they go out on consecutive ticks."
+}

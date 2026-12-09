@@ -25,11 +25,12 @@ const ChamberSettings = ({ ch, th, t, send, saveThreshold, copyThreshold, dev, c
     const num = (v) => (v.trim() === "" ? null : parseFloat(v.replace(",", ".")));
     const body = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, num(v)]));
     if ([body.temp_max, body.co2_max].some((v) => !Number.isFinite(v)) || [body.temp_min, body.hum_max].some((v) => v != null && !Number.isFinite(v))) {
-      toast.error(t.invalidValue); return;
+      toast.error(t.invalidValue); return false;
     }
-    try { await saveThreshold(ch.id, body); } catch (e) { toast.error(e.response?.data?.detail?.toString?.() || t.saveFailed); return; }
+    try { await saveThreshold(ch.id, body); } catch (e) { toast.error(e.response?.data?.detail?.toString?.() || t.saveFailed); return false; }
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
+    return true;
   };
   const pending = useRef(null);
   useEffect(() => { pending.current = null; }, [ch.setpoint]);
@@ -66,6 +67,7 @@ const ChamberSettings = ({ ch, th, t, send, saveThreshold, copyThreshold, dev, c
       {chambers > 1 && <button className="action-btn" data-testid={`threshold-${ch.id}-copy`} style={{ width: "100%", padding: 8, marginTop: 6, fontSize: 12 }}
         onClick={async () => {
           if (!window.confirm(t.thCopyConfirm.replace("{c}", chName(t, dev, ch.id)))) return;
+          if (!(await save())) return;
           try { await copyThreshold(ch.id); toast.success(t.thCopied); } catch (e) { toast.error(t.saveFailed); }
         }}><Copy size={13} /> {t.thCopy}</button>}
     </div>

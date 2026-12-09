@@ -237,7 +237,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
 
   return (
     <div className="app-shell">
-      <div className={`mobile-wrap ${hmi && view === "chambers" && detail == null ? "hmi-wide" : ""}`}>
+      <div className={`mobile-wrap ${hmi && view === "chambers" ? "hmi-wide" : ""}`}>
         <header className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
             <img src={brand.logo_version ? `${API}/clients/${brand.client_id}/logo?v=${brand.logo_version}` : siteLogoUrl(site)}
@@ -246,6 +246,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
               {brand.app_name || t.appName}</span>
           </div>
           <div className="flex items-center gap-2" style={{ flexShrink: 0 }}>
+          <LayoutSwitch t={t} layout={layout} setLayout={setLayout} />
           <div className="panel flex" style={{ overflow: "hidden" }}>
             {["pl", "en"].map((l) => (
               <button key={l} data-testid={`lang-${l}`} onClick={() => setLang(l)} className="font-head"
@@ -267,12 +268,12 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
           <DevicePicker devices={devices} value={devId} onChange={pickDevice} t={t} states={states} />
         )}
 
-        {hmi && view !== "overview" && view !== "settings" && devices?.length > 0 && (
+        {hmi && view !== "overview" && devices?.length > 0 && (
           <HmiTopBar t={t} dev={dev} state={state} online={online} brokerConnected={brokerConnected}
             canControl={canControl} onChanged={loadDevices} onAlarms={() => setView("alarms")} />
         )}
 
-        {(!hmi || view === "settings") && view !== "overview" && <div className="panel flex items-center justify-between mb-3" data-testid="status-bar" style={{ padding: "9px 14px" }}>
+        {!hmi && view !== "overview" && <div className="panel flex items-center justify-between mb-3" data-testid="status-bar" style={{ padding: "9px 14px" }}>
           <span className="flex items-center gap-2" style={{ fontSize: 12 }}>
             <span className={`led ${brokerConnected ? "ok" : "warn pulse"}`} />
             {brokerConnected ? t.brokerConnected : t.brokerDisconnected}
@@ -283,7 +284,6 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
           </span>}
         </div>}
 
-        {view === "chambers" && detail == null && chambers.length > 0 && <LayoutSwitch t={t} layout={layout} setLayout={setLayout} />}
         {(view === "chambers" || view === "data") && chambers.length > 0 && !(hmi && view === "chambers" && (wide || detail != null)) && (
           <ChamberSwitch chambers={chambers} selected={ch?.id} setSelected={setSelected} t={t} dev={dev} plant={hmi ? null : state?.plant} />
         )}

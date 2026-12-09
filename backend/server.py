@@ -808,10 +808,14 @@ async def escalate_alarms():
         phones, delay = cfg.get("phones") or [], cfg.get("delay_min", 15)
         if not cfg.get("enabled") or not phones or a["device_id"] not in DEVICES:
             continue
-        sent = len(a.get("escalations", []))
-        due = int((now - datetime.fromisoformat(a["start"])).total_seconds() // (delay * 60))
-        if sent >= len(phones) or due <= sent:
+        esc = a.get("escalations", [])
+        sent = len(esc)
+        if sent >= len(phones) or a["start"] < (cfg.get("enabled_at") or ""):
             continue
+        last = datetime.fromisoformat(esc[-1]["at"] if esc else a["start"])
+        if (now - last).total_seconds() < delay * 60:
+            continue
+        due = sent + 1
         to = phones[sent]
         where = "sterownik" if a["chamber"] is None else ch_name(a["device_id"], a["chamber"])
         text = f"ALARM niepotwierdzony {due * delay} min: {dev_label(a['device_id'])} – {where}: {a['reason']}. Potwierdź w aplikacji."
@@ -2607,6 +2611,7 @@ async def put_escalation(body: EscalationIn, client_id: Optional[str] = None, us
     if sender and not re.match(r"^[A-Za-z0-9 .-]{1,11}$", sender):
         raise HTTPException(422, "Nazwa nadawcy: do 11 liter/cyfr")
     new = {"enabled": body.enabled, "delay_min": body.delay_min, "phones": phones, "sms_sender": sender,
+           "enabled_at": (cur.get("enabled_at") if cur.get("enabled") else now_iso()) if body.enabled else None,
            "sms_token_enc": cur.get("sms_token_enc") if body.sms_token is None else (encrypt_secret(body.sms_token.strip()) if body.sms_token.strip() else None)}
     await db.alarm_settings.update_one({"_id": cid}, {"$set": {"escalation": new}}, upsert=True)
     await log_event("info", f"Eskalacja SMS {'WŁ.' if body.enabled else 'WYŁ.'}: {len(phones)} os., co {body.delay_min} min",
@@ -2619,7 +2624,7 @@ async def alarms_xlsx(device_id: str, start: str, end: str, chamber: Optional[in
                       user: dict = Depends(require("viewer"))):
     d = device_or_404(user, device_id)
     a, b = await time_window(device_id, 24, start, end, None)
-    q: dict = {"device_id": device_id, "start": {"$gte": a.isoformat(), "$lte": b.isoformat()}}
+    q: dict = {"device_id": device_id, "start": {"$lte": b.isoformat()}, "$or": [{"end": None}, {"end": {"$gte": a.isoformat()}}]}
     if chamber is not None:
         q["chamber"] = chamber
     if kind:

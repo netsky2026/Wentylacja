@@ -370,7 +370,7 @@ input[type=checkbox] { accent-color: var(--primary); }
 .mobile-wrap.hmi-wide { max-width: 560px; }
 @media (min-width: 760px) { .mobile-wrap.hmi-wide { max-width: 1480px; } }
 .hmi-grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
-@media (min-width: 760px) { .hmi-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
+@media (min-width: 760px) { .hmi-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } }
 .hmi-card { padding: 18px; display: flex; flex-direction: column; gap: 14px; border-radius: 16px; }
 .hmi-card.hmi-alarm { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 22px rgba(248,81,73,0.18); }
 .hmi-label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
@@ -417,3 +417,26 @@ input[type=checkbox] { accent-color: var(--primary); }
 .nav-badge { position: absolute; top: -6px; right: -10px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent);
   color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
 .alarm-row-active { border-color: rgba(248,81,73,0.45); background: rgba(248,81,73,0.08); }
+
+.hmi-detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.hmi-back { display: inline-flex; align-items: center; gap: 4px; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--border);
+  color: var(--text); font-size: 14px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.hmi-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); overflow-x: auto; flex: 1 1 auto; min-width: 0; }
+.hmi-tabs button { border: none; background: transparent; color: var(--muted); padding: 9px 14px; border-radius: 9px; font-size: 13px; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.hmi-tabs button.on { background: var(--primary); color: var(--on-primary); }
+.hmi-tabs button.alarm:not(.on) { color: var(--accent); }
+.hmi-detail-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+.hmi-detail-col { display: flex; flex-direction: column; gap: 12px; }
+.hmi-big { padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; border-radius: 16px; }
+.hmi-vent { padding: 14px 16px; border-radius: 16px; }
+.hmi-vent-ctl { display: grid; grid-template-columns: 52px 46px 1fr 46px 58px; gap: 6px; align-items: center; margin-top: 12px; }
+.hmi-vent-ctl button { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 9px 0; font-size: 13px; font-weight: 700; cursor: pointer; }
+.hmi-vent-ctl button:active { transform: scale(0.96); }
+.hmi-vent-ctl input[type=range] { width: 100%; accent-color: var(--primary); }
+.hmi-vent-ctl.locked { opacity: 0.45; }
+@media (min-width: 760px) {
+  .hmi-detail-grid { grid-template-columns: minmax(260px, 1fr) 2fr; }
+  .hmi-detail-head .hmi-tabs { flex: 0 1 auto; }
+  .hmi-detail-head > div:last-child { margin-left: auto; }
+}

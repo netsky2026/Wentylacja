@@ -16,12 +16,11 @@ export const LayoutCard = ({ t, layout, setLayout }) => (
 );
 
 export const LayoutSwitch = ({ t, layout, setLayout }) => (
-  <div className="flex justify-end mb-3">
-    <div className="hmi-seg" style={{ width: 230 }} data-testid="layout-switch">
-      {[["hmi", t.layoutHmi], ["classic", t.layoutClassic]].map(([k, l]) => (
-        <button key={k} onClick={() => setLayout(k)} data-testid={`layout-switch-${k}`} className={`font-head ${layout === k ? "on" : ""}`}
-          style={{ padding: "6px 4px", fontSize: 12 }}>{l}</button>
-      ))}
-    </div>
+  <div className="panel flex" style={{ overflow: "hidden" }} data-testid="layout-switch">
+    {[["hmi", "HMI"], ["classic", t.layoutClassicShort]].map(([k, l]) => (
+      <button key={k} onClick={() => setLayout(k)} data-testid={`layout-switch-${k}`} className="font-head" title={k === "hmi" ? t.layoutHmi : t.layoutClassic}
+        style={{ background: layout === k ? "rgba(var(--primary-rgb),0.16)" : "transparent", color: layout === k ? "var(--primary)" : "var(--muted)",
+          border: "none", padding: "7px 10px", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>{l}</button>
+    ))}
   </div>
 );

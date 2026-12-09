@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft } from "lucide-react";
 import { HmiChamberCard } from "@/components/HmiChamberCard";
-import { ChamberScreen } from "@/components/ChamberScreen";
+import { HmiDetail } from "@/components/HmiDetail";
 
 const useWide = () => {
   const q = "(min-width: 760px)";
@@ -19,14 +18,8 @@ const useWide = () => {
 export const HmiChambers = ({ t, chambers, ch, dev, canControl, send, setSelected, detail, setDetail, canRename, onRenamed }) => {
   const wide = useWide();
   if (detail != null) {
-    const c = chambers.find((x) => x.id === detail) || ch;
-    return (
-      <div data-testid="hmi-detail">
-        <button className="action-btn mb-3" onClick={() => setDetail(null)} data-testid="hmi-back" style={{ padding: "8px 14px", fontSize: 13 }}>
-          <ChevronLeft size={15} /> {t.hmiBack}</button>
-        <ChamberScreen key={`${dev?.device_id}-${c.id}`} ch={c} t={t} send={send} canControl={canControl} dev={dev} canRename={canRename} onRenamed={onRenamed} />
-      </div>
-    );
+    const c = chambers.find((x) => x.id === ch?.id) || chambers[0];
+    return <HmiDetail t={t} ch={c} chambers={chambers} dev={dev} canControl={canControl} send={send} setSelected={setSelected} onBack={() => setDetail(null)} />;
   }
   const open = (id) => { setSelected(id); setDetail(id); };
   const list = wide ? chambers : ch ? [ch] : [];
