@@ -56,7 +56,8 @@ MQTT_PASS = os.environ.get("MQTT_PASS", "")
 MQTT_TLS = False
 SAMPLE_S = 15
 ALARM_REMIND_S = 30 * 60
-DEFAULT_TH = {"temp_min": None, "temp_max": 28.0, "co2_max": 3000.0, "hum_max": None}
+DEFAULT_TH = {"temp_min": None, "temp_max": 28.0, "co2_max": 3000.0, "hum_max": None, "off": []}
+TH_FIELDS = ("temp_min", "temp_max", "co2_max", "hum_max")
 TH_KEYS = tuple(DEFAULT_TH)
 LEGACY_DEVICE = "chlodnia-01"
 FERNET = Fernet(os.environ["BROKER_SECRET"].encode())
@@ -440,10 +441,12 @@ def annotate(device_id: str, payload: dict) -> dict:
     for ch in payload["chambers"]:
         th = th_for(device_id, ch["id"])
         ch.update({k: th.get(k) for k in TH_KEYS})
-        lo = th.get("temp_min")
-        ch["temp_alarm"] = bool(ch["on"] and (ch["temp"] > th["temp_max"] or (lo is not None and ch["temp"] < lo)))
-        ch["co2_alarm"] = bool(ch["co2"] > th["co2_max"])
-        ch["humidity_alarm"] = bool(th.get("hum_max") is not None and ch["humidity"] > th["hum_max"])
+        off = th.get("off") or []
+        lo = None if "temp_min" in off else th.get("temp_min")
+        hi = None if "temp_max" in off else th["temp_max"]
+        ch["temp_alarm"] = bool(ch["on"] and ((hi is not None and ch["temp"] > hi) or (lo is not None and ch["temp"] < lo)))
+        ch["co2_alarm"] = bool("co2_max" not in off and ch["co2"] > th["co2_max"])
+        ch["humidity_alarm"] = bool("hum_max" not in off and th.get("hum_max") is not None and ch["humidity"] > th["hum_max"])
         ch["alarm"] = ch["temp_alarm"] or ch["co2_alarm"] or ch["humidity_alarm"]
     return payload
 
@@ -451,7 +454,7 @@ def annotate(device_id: str, payload: dict) -> dict:
 def alarm_reason(ch: dict) -> str:
     r = []
     if ch.get("temp_alarm"):
-        low = ch.get("temp_min") is not None and ch["temp"] < ch["temp_min"]
+        low = ch.get("temp_min") is not None and "temp_min" not in (ch.get("off") or []) and ch["temp"] < ch["temp_min"]
         r.append(f"temperatura {ch['temp']}°C < {ch['temp_min']}°C" if low else f"temperatura {ch['temp']}°C > {ch.get('temp_max')}°C")
     if ch.get("co2_alarm"):
         r.append(f"CO₂ {int(ch['co2'])} ppm > {int(ch.get('co2_max'))} ppm")
@@ -1101,6 +1104,7 @@ class ThresholdIn(BaseModel):
     temp_max: float = Field(ge=-20, le=60)
     co2_max: float = Field(ge=300, le=20000)
     hum_max: Optional[float] = Field(default=None, ge=10, le=100)
+    off: List[str] = Field(default_factory=list, max_length=4)
 
 
 class BrokerIn(BaseModel):
@@ -1775,14 +1779,19 @@ async def set_threshold(device_id: str, chamber: int, body: ThresholdIn, user: d
     d = device_or_404(user, device_id)
     if not 0 <= chamber < d["chambers"]:
         raise HTTPException(404, "unknown chamber")
-    if body.temp_min is not None and body.temp_min >= body.temp_max:
+    off = sorted(set(body.off))
+    if any(k not in TH_FIELDS for k in off):
+        raise HTTPException(422, "unknown threshold")
+    if body.temp_min is not None and not {"temp_min", "temp_max"} & set(off) and body.temp_min >= body.temp_max:
         raise HTTPException(422, "Temperatura min. musi być niższa od maks.")
     th = {"temp_min": None if body.temp_min is None else round(body.temp_min, 1), "temp_max": round(body.temp_max, 1),
-          "co2_max": float(round(body.co2_max)), "hum_max": None if body.hum_max is None else float(round(body.hum_max))}
+          "co2_max": float(round(body.co2_max)), "hum_max": None if body.hum_max is None else float(round(body.hum_max)), "off": off}
     THRESHOLDS[(device_id, chamber)] = th
     await db.device_thresholds.update_one({"device_id": device_id, "chamber": chamber}, {"$set": th}, upsert=True)
+    names = {"temp_min": "temp. min.", "temp_max": "temp. maks.", "co2_max": "CO₂", "hum_max": "wilg."}
     await log_event("info", f"{d['name']} – {ch_name(device_id, chamber)}: progi temp {th['temp_min'] if th['temp_min'] is not None else '–'}…{th['temp_max']}°C, "
-                    f"CO₂ ≤ {int(th['co2_max'])} ppm, wilg. ≤ {th['hum_max'] if th['hum_max'] is not None else '–'}%",
+                    f"CO₂ ≤ {int(th['co2_max'])} ppm, wilg. ≤ {th['hum_max'] if th['hum_max'] is not None else '–'}%"
+                    + (f"; wyłączone: {', '.join(names[k] for k in off)}" if off else ""),
                     {"user": user["email"]}, device_id)
     st = gateway.states.get(device_id)
     if st:
@@ -1825,6 +1834,21 @@ async def history(device_id: str, hours: int = 3, user: dict = Depends(require("
         out.setdefault(str(doc["chamber"]), []).append(doc)
     plant = await db.plc_plant_history.find(q, {"_id": 0}).sort("ts", 1).to_list(3000)
     return {"history": out, "plant": plant}
+
+
+@api.get("/devices/{device_id}/trend")
+async def chamber_trend(device_id: str, chamber: int, hours: int = 24, user: dict = Depends(require("viewer"))):
+    d = device_or_404(user, device_id)
+    if not 0 <= chamber < d["chambers"]:
+        raise HTTPException(404, "unknown chamber")
+    since = (datetime.now(timezone.utc) - timedelta(hours=max(1, min(72, hours)))).isoformat()
+    pipe = [{"$match": {"device_id": device_id, "chamber": chamber, "ts": {"$gte": since}}},
+            {"$group": {"_id": {"$dateTrunc": {"date": {"$toDate": "$ts"}, "unit": "minute", "binSize": 10}},
+                        "temp": {"$avg": "$temp"}, "co2": {"$avg": "$co2"}}},
+            {"$sort": {"_id": 1}}]
+    return {"points": [{"ts": x["_id"].replace(tzinfo=timezone.utc).isoformat(),
+                        "temp": None if x["temp"] is None else round(x["temp"], 1),
+                        "co2": None if x["co2"] is None else round(x["co2"])} async for x in db.plc_history.aggregate(pipe)]}
 
 
 @api.get("/devices/{device_id}/usage/daily")
@@ -2711,7 +2735,7 @@ async def copy_thresholds(device_id: str, chamber: int, user: dict = Depends(req
     d = device_or_404(user, device_id)
     if not 0 <= chamber < d["chambers"]:
         raise HTTPException(404, "unknown chamber")
-    th = dict(th_for(device_id, chamber))
+    th = {**dict(th_for(device_id, chamber)), "off": list(th_for(device_id, chamber).get("off") or [])}
     for i in range(d["chambers"]):
         THRESHOLDS[(device_id, i)] = dict(th)
         await db.device_thresholds.update_one({"device_id": device_id, "chamber": i}, {"$set": th}, upsert=True)

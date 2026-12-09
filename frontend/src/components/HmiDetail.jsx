@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { chName } from "@/api";
 import { HmiChamberCard } from "@/components/HmiChamberCard";
 import { CycleCard } from "@/components/CycleCard";
+import { HmiTrend } from "@/components/HmiTrend";
 
 export const HmiDetail = ({ t, ch, chambers, dev, canControl, send, setSelected, onBack, wide }) => {
   const idx = chambers.findIndex((c) => c.id === ch.id);
@@ -26,6 +27,7 @@ export const HmiDetail = ({ t, ch, chambers, dev, canControl, send, setSelected,
     </div>
     <div className="hmi-detail-grid">
       <HmiChamberCard ch={ch} t={t} dev={dev} canControl={canControl} send={send} big={wide} />
+      {dev && <HmiTrend t={t} deviceId={dev.device_id} chamber={ch.id} big={wide} />}
       {dev && <CycleCard t={t} ch={ch} deviceId={dev.device_id} canEdit={canControl} />}
     </div>
   </div>

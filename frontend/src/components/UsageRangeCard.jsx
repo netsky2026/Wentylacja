@@ -1,3 +1,4 @@
+import { PlDate } from "@/components/TimeRange";
 import { useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
@@ -25,8 +26,8 @@ export const UsageRangeCard = ({ t, dev }) => {
     <div className="panel panel-pad" data-testid="usage-range-card">
       <div className="flex items-center gap-2 font-head" style={{ fontSize: 15, fontWeight: 600, marginBottom: 10 }}><CalendarRange size={16} /> {t.rangeTitle}</div>
       <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
-        <input type="date" className="num-input" value={from} onChange={(e) => { setFrom(e.target.value); setRes(null); }} data-testid="range-from" style={{ fontSize: 14 }} />
-        <input type="date" className="num-input" value={to} onChange={(e) => { setTo(e.target.value); setRes(null); }} data-testid="range-to" style={{ fontSize: 14 }} />
+        <PlDate value={from} onChange={(v) => { setFrom(v); setRes(null); }} testid="range-from" />
+        <PlDate value={to} onChange={(v) => { setTo(v); setRes(null); }} testid="range-to" />
       </div>
       <button className="action-btn" onClick={show} data-testid="range-show"
         style={{ width: "100%", padding: 10, marginTop: 8, fontSize: 13, background: "var(--primary)", borderColor: "var(--primary)", color: "var(--on-primary)", fontWeight: 700 }}>{t.rangeShow}</button>

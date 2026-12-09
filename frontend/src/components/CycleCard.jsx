@@ -1,3 +1,4 @@
+import { PlDate } from "@/components/TimeRange";
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
@@ -39,7 +40,7 @@ const StartForm = ({ t, onStart, onCancel }) => {
   const [animals, setAnimals] = useState("");
   return (
     <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
-      <input type="date" className="num-input" value={start} max={today()} onChange={(e) => setStart(e.target.value)} data-testid="cycle-start-date" style={{ fontSize: 14 }} />
+      <PlDate value={start} onChange={(v) => setStart(v > today() ? today() : v)} testid="cycle-start-date" />
       <input type="number" min="0" className="num-input" placeholder={t.cycleAnimals} value={animals} onChange={(e) => setAnimals(e.target.value)} data-testid="cycle-animals" style={{ fontSize: 14 }} />
       <button className="action-btn" onClick={onCancel} data-testid="cycle-start-cancel" style={{ padding: 9, fontSize: 13 }}>{t.cancel}</button>
       <button className="action-btn" onClick={() => onStart(start, animals)} data-testid="cycle-start-save"
