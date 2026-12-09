@@ -781,6 +781,7 @@ def alarm_doc(d: dict) -> dict:
     d["id"] = str(d.pop("_id"))
     for e in d.get("escalations", []):
         e.pop("token", None)
+    d.pop("ack_tokens", None)
     return d
 
 
@@ -850,14 +851,31 @@ async def save_alarm_state():
     await db.alarm_state.update_one({"_id": "main"}, {"$set": {"active": alarm_active}}, upsert=True)
 
 
-async def send_alarm(client_id: str, subject: str, body: str, kind: str):
+def ack_html(body: str, link: str) -> str:
+    esc = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+    return (f'<div style="font-family:Arial,sans-serif;font-size:15px;color:#111">{esc}<br><br>'
+            f'<a href="{link}" style="display:inline-block;background:#16a34a;color:#fff;padding:14px 26px;border-radius:8px;'
+            f'text-decoration:none;font-weight:bold">Potwierdzam alarm</a>'
+            f'<p style="color:#666;font-size:12px">Przycisk otwiera stronę potwierdzenia – nie trzeba się logować.</p></div>')
+
+
+async def send_alarm(client_id: str, subject: str, body: str, kind: str, ack_query: Optional[dict] = None):
     cfg = await db.alarm_settings.find_one({"_id": client_id}) or {}
     recipients = cfg.get("recipients", []) if cfg.get("enabled", True) else []
     if not recipients:
         return
     ts = now_iso()
-    results = await asyncio.gather(*[asyncio.to_thread(notify.deliver, r["type"], r["value"], subject, body)
-                                     for r in recipients])
+    ack_ids = [a["_id"] async for a in db.alarms.find({**ack_query, "end": None, "ack_at": None})] if ack_query else []
+
+    async def one(r):
+        if r["type"] != "email" or not ack_ids:
+            return await asyncio.to_thread(notify.deliver, r["type"], r["value"], subject, body)
+        token = secrets.token_urlsafe(12)
+        await db.alarms.update_many({"_id": {"$in": ack_ids}}, {"$push": {"ack_tokens": {"token": token, "to": r["value"], "at": ts}}})
+        link = f"{FRONTEND_URL}/?ack={token}"
+        return await asyncio.to_thread(notify.deliver, "email", r["value"], subject, f"{body}\n\nPotwierdź alarm: {link}",
+                                       html=ack_html(body, link))
+    results = await asyncio.gather(*[one(r) for r in recipients])
     await db.alarm_notifications.insert_many([
         {"client_id": client_id, "ts": ts, "kind": kind, "channel": r["type"], "to": r["value"], "subject": subject,
          "body": body, "status": st, "error": err} for r, (st, err) in zip(recipients, results)])
@@ -897,7 +915,8 @@ async def alarm_notifier():
                             alarm_active[key] = now
                             await save_alarm_state()
                             subj = f"ALARM: {name}" if last is None else f"PRZYPOMNIENIE – ALARM trwa: {name}"
-                            await send_alarm(cid, subj, alarm_reason(ch), "alarm" if last is None else "reminder")
+                            await send_alarm(cid, subj, alarm_reason(ch), "alarm" if last is None else "reminder",
+                                             {"device_id": device_id, "chamber": ch["id"]})
                     elif last is not None:
                         alarm_active.pop(key)
                         await save_alarm_state()
@@ -1010,6 +1029,7 @@ async def lifespan(app: FastAPI):
     PLC_INVERT.update(sc.get("invert", {}))
     await db.plc_history.create_index([("device_id", 1), ("ts", 1)])
     await db.alarms.create_index("escalations.token", sparse=True)
+    await db.alarms.create_index("ack_tokens.token", sparse=True)
     await db.plc_plant_history.create_index([("device_id", 1), ("ts", 1)])
     await db.devices.create_index("device_id", unique=True)
     await db.contact_requests.create_index("ts", expireAfterSeconds=3600)
@@ -1630,32 +1650,44 @@ async def ack_alarm(alarm_id: str, user: dict = Depends(require("operator"))):
     return alarm_doc(await db.alarms.find_one({"_id": a["_id"]}))
 
 
-async def alarm_by_token(token: str):
-    a = await db.alarms.find_one({"escalations.token": token}) if 8 <= len(token) <= 32 else None
-    if not a:
+def token_query(token: str) -> dict:
+    return {"$or": [{"escalations.token": token}, {"ack_tokens.token": token}]}
+
+
+async def alarms_by_token(token: str):
+    alarms = await db.alarms.find(token_query(token)).sort("start", 1).to_list(20) if 8 <= len(token) <= 32 else []
+    if not alarms:
         raise HTTPException(404, "Link nieważny")
-    return a, next(e["to"] for e in a["escalations"] if e.get("token") == token)
+    a = alarms[0]
+    sms = next((e["to"] for e in a.get("escalations", []) if e.get("token") == token), None)
+    who = f"SMS {sms}" if sms else "e-mail " + next(e["to"] for e in a["ack_tokens"] if e["token"] == token)
+    return alarms, who
 
 
-def public_alarm(a: dict) -> dict:
+def public_alarm(alarms: list) -> dict:
+    a = alarms[0]
     return {"device": dev_label(a["device_id"]) if a["device_id"] in DEVICES else a["device_id"],
             "chamber": None if a["chamber"] is None or a["device_id"] not in DEVICES else ch_name(a["device_id"], a["chamber"]),
-            "reason": a["reason"], "start": a["start"], "end": a["end"], "ack_by": a.get("ack_by"), "ack_at": a.get("ack_at")}
+            "reason": " · ".join(x["reason"] for x in alarms), "start": a["start"],
+            "end": None if any(x["end"] is None for x in alarms) else a["end"],
+            "ack_by": a.get("ack_by") if all(x.get("ack_at") for x in alarms) else None,
+            "ack_at": a.get("ack_at") if all(x.get("ack_at") for x in alarms) else None}
 
 
 @api.get("/public/ack/{token}")
 async def ack_info(token: str):
-    return public_alarm((await alarm_by_token(token))[0])
+    return public_alarm((await alarms_by_token(token))[0])
 
 
 @api.post("/public/ack/{token}")
-async def ack_by_sms(token: str):
-    a, phone = await alarm_by_token(token)
-    if not a.get("ack_at"):
-        await db.alarms.update_one({"_id": a["_id"], "ack_at": None}, {"$set": {"ack_by": f"SMS {phone}", "ack_at": now_iso()}})
-        await broadcast({"type": "alarms_changed", "device_id": a["device_id"]}, a["client_id"])
-        await log_event("info", f"Alarm potwierdzony z linku SMS ({phone}): {a['reason']}", {"user": f"sms:{phone}"}, a["device_id"])
-    return public_alarm(await db.alarms.find_one({"_id": a["_id"]}))
+async def ack_by_link(token: str):
+    alarms, who = await alarms_by_token(token)
+    todo = [a for a in alarms if not a.get("ack_at")]
+    if todo:
+        await db.alarms.update_many({"_id": {"$in": [a["_id"] for a in todo]}, "ack_at": None}, {"$set": {"ack_by": who, "ack_at": now_iso()}})
+        await broadcast({"type": "alarms_changed", "device_id": todo[0]["device_id"]}, todo[0]["client_id"])
+        await log_event("info", f"Alarm potwierdzony z linku ({who}): " + " · ".join(a["reason"] for a in todo), {"user": who}, todo[0]["device_id"])
+    return public_alarm(await db.alarms.find(token_query(token)).sort("start", 1).to_list(20))
 
 
 class SeasonIn(BaseModel):
