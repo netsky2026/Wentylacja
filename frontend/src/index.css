@@ -439,7 +439,7 @@ input[type=checkbox] { accent-color: var(--primary); }
 .hmi-vent-ctl-sm { grid-template-columns: 44px 38px 1fr 38px 50px; gap: 5px; margin-top: 8px; }
 .hmi-vent-ctl-sm button { padding: 7px 0; font-size: 12px; }
 @media (min-width: 760px) {
-  .hmi-detail-grid { grid-template-columns: minmax(340px, 440px); }
+  .hmi-detail-grid { grid-template-columns: 1fr; }
   .hmi-detail-head .hmi-tabs { flex: 0 1 auto; }
   .hmi-detail-head > div:last-child { margin-left: auto; }
 }
