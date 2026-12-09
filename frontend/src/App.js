@@ -6,6 +6,7 @@ import { I18N } from "@/i18n";
 import { API, refreshSession, setOnAuthLost, siteLogoUrl } from "@/api";
 import { LoginScreen } from "@/components/LoginScreen";
 import { WelcomeScreen } from "@/components/WelcomeScreen";
+import { SmsAckScreen } from "@/components/SmsAckScreen";
 import { OverviewView } from "@/components/OverviewView";
 import { ChamberScreen } from "@/components/ChamberScreen";
 import { DataView } from "@/components/DataView";
@@ -56,7 +57,14 @@ const useSite = () => {
   return [site, load];
 };
 
+const ACK_TOKEN = new URLSearchParams(window.location.search).get("ack");
+
 export default function App() {
+  if (ACK_TOKEN) return <SmsAckScreen token={ACK_TOKEN} />;
+  return <MainApp />;
+}
+
+function MainApp() {
   const [lang, setLang] = useState(() => localStorage.getItem("lang") || "pl");
   const [user, setUser] = useState(null);
   const [showLogin, setShowLogin] = useState(false);

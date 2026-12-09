@@ -779,6 +779,8 @@ OPEN_ALARMS: set = set()  # (device_id, chamber, kind)
 
 def alarm_doc(d: dict) -> dict:
     d["id"] = str(d.pop("_id"))
+    for e in d.get("escalations", []):
+        e.pop("token", None)
     return d
 
 
@@ -817,8 +819,9 @@ async def escalate_alarms():
             continue
         due = sent + 1
         to = phones[sent]
+        token = secrets.token_urlsafe(9)
         where = "sterownik" if a["chamber"] is None else ch_name(a["device_id"], a["chamber"])
-        text = f"ALARM niepotwierdzony {due * delay} min: {dev_label(a['device_id'])} – {where}: {a['reason']}. Potwierdź w aplikacji."
+        text = f"ALARM niepotwierdzony {due * delay} min: {dev_label(a['device_id'])} – {where}: {a['reason']}. Potwierdź: {FRONTEND_URL}/?ack={token}"
         status, err = "not_configured", None
         if cfg.get("sms_token_enc") and cfg.get("sms_sender"):
             try:
@@ -828,7 +831,7 @@ async def escalate_alarms():
                 status, err = "failed", str(e)[:200]
         elif notify.sms_configured():
             status, err = await asyncio.to_thread(notify.deliver, "sms", to, "", text)
-        await db.alarms.update_one({"_id": a["_id"]}, {"$push": {"escalations": {"to": to, "at": now_iso(), "status": status, "error": err}}})
+        await db.alarms.update_one({"_id": a["_id"]}, {"$push": {"escalations": {"to": to, "at": now_iso(), "status": status, "error": err, "token": token}}})
         await db.alarm_notifications.insert_one({"client_id": a["client_id"], "channel": "sms", "to": to, "subject": "eskalacja",
                                                  "status": status, "error": err, "ts": now_iso()})
         mock = " (SMS nieskonfigurowany – tylko wpis w dzienniku)" if status == "not_configured" else ""
@@ -1006,6 +1009,7 @@ async def lifespan(app: FastAPI):
     PLC_SCALE.update(sc.get("values", {}))
     PLC_INVERT.update(sc.get("invert", {}))
     await db.plc_history.create_index([("device_id", 1), ("ts", 1)])
+    await db.alarms.create_index("escalations.token", sparse=True)
     await db.plc_plant_history.create_index([("device_id", 1), ("ts", 1)])
     await db.devices.create_index("device_id", unique=True)
     await db.contact_requests.create_index("ts", expireAfterSeconds=3600)
@@ -1624,6 +1628,34 @@ async def ack_alarm(alarm_id: str, user: dict = Depends(require("operator"))):
         await db.alarms.update_one({"_id": a["_id"]}, {"$set": {"ack_by": user.get("name") or user["email"], "ack_at": now_iso()}})
         await broadcast({"type": "alarms_changed", "device_id": a["device_id"]}, a["client_id"])
     return alarm_doc(await db.alarms.find_one({"_id": a["_id"]}))
+
+
+async def alarm_by_token(token: str):
+    a = await db.alarms.find_one({"escalations.token": token}) if 8 <= len(token) <= 32 else None
+    if not a:
+        raise HTTPException(404, "Link nieważny")
+    return a, next(e["to"] for e in a["escalations"] if e.get("token") == token)
+
+
+def public_alarm(a: dict) -> dict:
+    return {"device": dev_label(a["device_id"]) if a["device_id"] in DEVICES else a["device_id"],
+            "chamber": None if a["chamber"] is None or a["device_id"] not in DEVICES else ch_name(a["device_id"], a["chamber"]),
+            "reason": a["reason"], "start": a["start"], "end": a["end"], "ack_by": a.get("ack_by"), "ack_at": a.get("ack_at")}
+
+
+@api.get("/public/ack/{token}")
+async def ack_info(token: str):
+    return public_alarm((await alarm_by_token(token))[0])
+
+
+@api.post("/public/ack/{token}")
+async def ack_by_sms(token: str):
+    a, phone = await alarm_by_token(token)
+    if not a.get("ack_at"):
+        await db.alarms.update_one({"_id": a["_id"], "ack_at": None}, {"$set": {"ack_by": f"SMS {phone}", "ack_at": now_iso()}})
+        await broadcast({"type": "alarms_changed", "device_id": a["device_id"]}, a["client_id"])
+        await log_event("info", f"Alarm potwierdzony z linku SMS ({phone}): {a['reason']}", {"user": f"sms:{phone}"}, a["device_id"])
+    return public_alarm(await db.alarms.find_one({"_id": a["_id"]}))
 
 
 class SeasonIn(BaseModel):
