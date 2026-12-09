@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { Thermometer, Wind, Droplets, ChevronRight, Target } from "lucide-react";
 import { chName } from "@/api";
+import { HmiVentRow } from "@/components/HmiVentRow";
 
 const Bar = ({ label, value, testid }) => {
   const v = Math.max(0, Math.min(100, Math.round(value ?? 0)));
@@ -63,11 +64,19 @@ export const HmiChamberCard = ({ ch, t, dev, canControl, send, onDetails }) => (
       <Tile icon={<Wind size={12} />} label={t.co2} value={Math.round(ch.co2)} unit="ppm" warn={ch.co2_alarm} testid={`hmi-${ch.id}-co2`} />
       <Tile icon={<Droplets size={12} />} label={t.humidity} value={Math.round(ch.humidity)} unit="%" warn={ch.humidity_alarm} testid={`hmi-${ch.id}-humidity`} />
     </div>
+    {ch.mode === "manual" ? (
+      <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "4px 2px" }} data-testid={`hmi-${ch.id}-manual`}>
+        <span className="hmi-label" style={{ color: "var(--warn-text)" }}>{t.hmiManualHint}</span>
+        {[["curtain_right", t.curtainRightFull], ["curtain_left", t.curtainLeftFull], ["chimney", t.chimney]].map(([k, l]) => (
+          <HmiVentRow key={k} k={k} label={l} ch={ch} t={t} canControl={canControl} send={send} />))}
+      </div>
+    ) : (
     <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "4px 2px" }}>
       <Bar label={t.curtainRightFull} value={ch.curtain_right} testid={`hmi-${ch.id}-curtain-right`} />
       <Bar label={t.curtainLeftFull} value={ch.curtain_left} testid={`hmi-${ch.id}-curtain-left`} />
       <Bar label={t.chimney} value={ch.chimney} testid={`hmi-${ch.id}-chimney`} />
     </div>
+    )}
     {onDetails && <button className="hmi-details font-head" onClick={onDetails} data-testid={`hmi-${ch.id}-details`}>{t.hmiDetails} <ChevronRight size={16} /></button>}
   </div>
 );
