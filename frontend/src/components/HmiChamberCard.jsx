@@ -34,7 +34,7 @@ export const ModeToggle = ({ ch, t, dev, canControl, send }) => {
     send({ type: "set_mode", chamber: ch.id, value: m });
   };
   return (
-    <div className="hmi-seg" data-testid={`hmi-${ch.id}-mode`}>
+    <div className="hmi-seg" data-testid={`hmi-${ch.id}-mode`} onClick={(e) => e.stopPropagation()}>
       {[["auto", t.modeAuto], ["manual", t.modeManual]].map(([k, l]) => (
         <button key={k} onClick={() => pick(k)} data-testid={`hmi-${ch.id}-mode-${k}`}
           className={`font-head ${ch.mode === k ? (k === "auto" ? "on" : "on manual") : ""}`}>{l}</button>
@@ -44,7 +44,8 @@ export const ModeToggle = ({ ch, t, dev, canControl, send }) => {
 };
 
 export const HmiChamberCard = ({ ch, t, dev, canControl, send, onDetails, big }) => (
-  <div className={`panel hmi-card fade-in ${big ? "hmi-card-big" : ""} ${ch.alarm ? "hmi-alarm" : ""} ${ch.on ? "" : "hmi-off"}`} data-testid={`hmi-card-${ch.id}`}>
+  <div className={`panel hmi-card fade-in ${big ? "hmi-card-big" : ""} ${ch.alarm ? "hmi-alarm" : ""} ${ch.on ? "" : "hmi-off"} ${onDetails ? "hmi-clickable" : ""}`} data-testid={`hmi-card-${ch.id}`}
+    onClick={onDetails}>
     <div className="flex items-center justify-between">
       <span className="font-head" style={{ fontSize: "calc(var(--k, 1) * 22px)", fontWeight: 700, letterSpacing: "0.02em", textTransform: "uppercase" }}>{chName(t, dev, ch.id)}</span>
       <span className={`hmi-badge ${ch.alarm ? "bad" : ch.on ? "ok" : ""}`} data-testid={`hmi-${ch.id}-badge`}>
@@ -65,7 +66,7 @@ export const HmiChamberCard = ({ ch, t, dev, canControl, send, onDetails, big })
       <Tile icon={<Droplets size={12} />} label={t.humidity} value={Math.round(ch.humidity)} unit="%" warn={ch.humidity_alarm} testid={`hmi-${ch.id}-humidity`} />
     </div>
     {ch.mode === "manual" ? (
-      <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "4px 2px" }} data-testid={`hmi-${ch.id}-manual`}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "4px 2px" }} data-testid={`hmi-${ch.id}-manual`} onClick={(e) => e.stopPropagation()}>
         <span className="hmi-label" style={{ color: "var(--warn-text)" }}>{t.hmiManualHint}</span>
         {[["curtain_right", t.curtainRightFull], ["curtain_left", t.curtainLeftFull], ["chimney", t.chimney]].map(([k, l]) => (
           <HmiVentRow key={k} k={k} label={l} ch={ch} t={t} canControl={canControl} send={send} />))}
@@ -77,6 +78,6 @@ export const HmiChamberCard = ({ ch, t, dev, canControl, send, onDetails, big })
       <Bar label={t.chimney} value={ch.chimney} testid={`hmi-${ch.id}-chimney`} />
     </div>
     )}
-    {onDetails && <button className="hmi-details font-head" onClick={onDetails} data-testid={`hmi-${ch.id}-details`}>{t.hmiDetails} <ChevronRight size={16} /></button>}
+    {onDetails && <button className="hmi-details font-head" onClick={(e) => { e.stopPropagation(); onDetails(); }} data-testid={`hmi-${ch.id}-details`}>{t.hmiDetails} <ChevronRight size={16} /></button>}
   </div>
 );

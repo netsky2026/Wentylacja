@@ -462,3 +462,5 @@ input[type=checkbox] { accent-color: var(--primary); }
 .hmi-step button:disabled { opacity: 0.35; cursor: default; }
 @media (max-width: 759px) { .hmi-step-txt { display: none; } .hmi-step button { padding: 10px 16px; } }
 @media (min-width: 760px) { .hmi-zoom { zoom: 1.3; } }
+.hmi-clickable { cursor: pointer; transition: border-color 150ms ease, transform 150ms ease; }
+.hmi-clickable:hover { border-color: rgba(var(--primary-rgb),0.5); }

@@ -22,7 +22,7 @@ export const HmiVentRow = ({ label, k, ch, t, canControl, send }) => {
         <button onClick={() => go(0)} data-testid={`hmi-${ch.id}-vent-${k}-0`}>0%</button>
         <button onClick={() => go(v - 5)} data-testid={`hmi-${ch.id}-vent-${k}-minus`}>−5</button>
         <input type="range" min={0} max={100} step={5} value={v} disabled={!canControl} onChange={(e) => setV(Number(e.target.value))}
-          onMouseUp={(e) => go(Number(e.target.value))} onTouchEnd={(e) => go(Number(e.target.value))} data-testid={`hmi-${ch.id}-vent-${k}-slider`} />
+          onMouseUp={(e) => go(Number(e.target.value))} onTouchEnd={(e) => go(Number(e.target.value))} onKeyUp={(e) => go(Number(e.target.value))} data-testid={`hmi-${ch.id}-vent-${k}-slider`} />
         <button onClick={() => go(v + 5)} data-testid={`hmi-${ch.id}-vent-${k}-plus`}>+5</button>
         <button onClick={() => go(100)} data-testid={`hmi-${ch.id}-vent-${k}-100`}>100%</button>
       </div>

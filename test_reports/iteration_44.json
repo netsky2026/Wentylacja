@@ -1,0 +1,29 @@
+{
+  "summary": "I tested the frontend of the HMI layout at 1366x800 desktop and 390x844 mobile, plus the public alarm-ack page and 3 curl calls to /api/public/ack. Everything requested passed. Desktop grid: 6 cards side by side. Szczegoly opens hmi-detail with one card. The card has the hmi-card-big class, spans the full width (card 1338px inside a 1366px wrap) and is enlarged, not just stretched: the temperature font is 106px. The chamber cycle (chow) block sits under the card. Chamber tabs hmi-tab-0..5 switch the card. Prev/next work and are disabled at the ends. hmi-back returns to the grid. Manual mode (window.confirm accepted) works both in the grid and in the detail view. hmi-1-manual appears with all 15 vent controls (0/minus/slider/plus/100 for 3 vents) and the AUTO bars are hidden. +5 changed curtain_right 15->20% on the simulated device. 100% on the chimney ramped it 11->43% and kept rising. A slider click set 50% and showed 'Ustawiono: 50%'. Switching back to AUTO brought the bars back and removed the controls. Mobile: the detail card has normal size (no hmi-card-big). The K1..K6 bar (chamber-switch) sits above it. Prev/next show icons only (text has display:none) and next/prev work. No horizontal overflow (scrollWidth 390). Desktop HMI: Ustawienia, Alarmy, Przeglad and Dane are wrapped in view-content.hmi-zoom (computed zoom 1.3). No horizontal scroll and no element sticks out on the right. Chart tooltips in Dane appear and the cursor band lines up with the mouse under zoom. elementFromPoint at the centres of range-show and threshold-0-save hits the right element. Clicking range-show and threshold save works ('Zapisano'). Classic layout: view-content has no class, zoom is 1 and the status-bar is back. /?ack=niepoprawnytoken shows sms-ack-error with no ack button, and 'Otworz aplikacje' goes to /. Backend GET and POST /api/public/ack/niepoprawnytoken return 404 {detail:'Link niewazny'}.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "HmiChambers -> HmiDetail", "issue": "Opening Szczegoly from a scrolled grid keeps the scroll position (scrollY 496 on desktop, 277 on mobile), so the back button, chamber tabs and prev/next start off-screen. Suggest window.scrollTo(0,0) when detail opens.", "selector": "[data-testid=hmi-detail]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "HmiVentRow", "issues": ["The slider sends only on onMouseUp/onTouchEnd. Changing it with the keyboard (arrow keys) updates the local value and shows 'Ustawiono' but never sends a command. Consider onKeyUp or onPointerUp."]},
+      {"screen": "Dane / Alarmy (zoomed)", "issues": ["Date and time inputs use the browser's native picker, which shows the locale format (e.g. 11/09/2026 12:00 AM) instead of a Polish format. This was already the case before and is cosmetic."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: scroll to the top when opening HmiDetail",
+    "Optional: also send the HmiVentRow slider value on keyboard change"
+  ],
+  "critical_code_review_comments": [
+    "HmiVentRow: the useEffect resync depends on ch.manual?.[k]. If the device never echoes manual values, the 'Ustawiono' target stays until the mode or chamber changes. This is acceptable.",
+    "The public ack endpoints have no rate limiting. Tokens are 8-32 characters long, so brute force is unlikely, but a simple per-IP limit would help."
+  ],
+  "updated_files": ["/app/test_reports/iteration_44.json"],
+  "success_rate": {"backend": "100% (3/3 curl on public ack)", "frontend": "100%"},
+  "seed_data_creation": "None. Threshold save on Komora 1 (kowalski-a) re-saved the existing values unchanged. Komora 2 (id 1) on kowalski-a was switched to manual, its vents were changed (curtain_right 20, chimney 100, curtain_left 50), and it was switched back to AUTO.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: welcome-login-button -> login-email/password/submit. Layout switch: layout-switch-hmi / layout-switch-classic. For window.confirm use an async dialog handler (async def h(d): await d.accept()). Card ids are 0-based (hmi-1 = Komora 2). Nav: nav-overview/chambers/data/alarms/settings. A valid ack token was not tested end to end: it needs a real alarm with escalations or ack_tokens."
+}
