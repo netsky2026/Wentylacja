@@ -1,18 +1,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ChevronLeft, Thermometer, Wind, Droplets, Target, Info } from "lucide-react";
+import { ChevronLeft, Info } from "lucide-react";
 import { chName } from "@/api";
-import { ModeToggle, HmiChamberCard } from "@/components/HmiChamberCard";
+import { HmiChamberCard } from "@/components/HmiChamberCard";
 import { CycleCard } from "@/components/CycleCard";
-
-const Big = ({ icon, label, value, unit, warn, sub, testid }) => (
-  <div className="panel hmi-big" data-testid={testid}>
-    <span className="hmi-label flex items-center gap-1">{icon}{label}</span>
-    <span className="font-head" style={{ fontSize: 52, fontWeight: 700, lineHeight: 1, color: warn ? "var(--accent)" : "var(--text)" }}>
-      {value}<span className="hmi-unit" style={{ fontSize: 18 }}>{unit}</span></span>
-    {sub && <span className="flex items-center gap-1" style={{ fontSize: 12, color: "var(--muted)" }}>{sub}</span>}
-  </div>
-);
 
 const VentRow = ({ label, k, ch, t, manual, canControl, send }) => {
   const cur = Math.round(ch[k] ?? 0);
@@ -70,15 +61,9 @@ export const HmiDetail = ({ t, ch, chambers, dev, canControl, send, setSelected,
               className={`font-head ${c.id === ch.id ? "on" : ""} ${c.alarm ? "alarm" : ""}`}>{chName(t, dev, c.id)}</button>
           ))}
         </div>
-        <div className="panel" style={{ minWidth: 230, padding: 0, border: "none" }}><ModeToggle ch={ch} t={t} dev={dev} canControl={canControl} send={send} /></div>
       </div>
       <div className="hmi-detail-grid">
-        <div className="hmi-detail-col">
-          <Big icon={<Thermometer size={12} />} label={t.tempLabel} value={ch.temp?.toFixed(1)} unit="°C" warn={ch.temp_alarm} testid="hmi-detail-temp"
-            sub={<><Target size={12} /> {t.setpoint}: {ch.setpoint?.toFixed(1)}°C</>} />
-          <Big icon={<Wind size={12} />} label={t.co2} value={Math.round(ch.co2)} unit="ppm" warn={ch.co2_alarm} testid="hmi-detail-co2" />
-          <Big icon={<Droplets size={12} />} label={t.humidity} value={ch.humidity?.toFixed(1)} unit="%" warn={ch.humidity_alarm} testid="hmi-detail-humidity" />
-        </div>
+        <div><HmiChamberCard ch={ch} t={t} dev={dev} canControl={canControl} send={send} /></div>
         <div className="hmi-detail-col">
           <div className="panel flex items-center gap-2" style={{ padding: "9px 14px", fontSize: 12, color: manual ? "var(--warn-text)" : "var(--muted)" }} data-testid="hmi-detail-hint">
             <Info size={14} /> {manual ? t.hmiManualHint : t.hmiAutoHint}</div>

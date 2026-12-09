@@ -437,7 +437,7 @@ input[type=checkbox] { accent-color: var(--primary); }
 .hmi-vent-ctl input[type=range] { width: 100%; accent-color: var(--primary); }
 .hmi-vent-ctl.locked { opacity: 0.45; }
 @media (min-width: 760px) {
-  .hmi-detail-grid { grid-template-columns: minmax(260px, 1fr) 2fr; }
+  .hmi-detail-grid { grid-template-columns: minmax(320px, 400px) 1fr; align-items: start; }
   .hmi-detail-head .hmi-tabs { flex: 0 1 auto; }
   .hmi-detail-head > div:last-child { margin-left: auto; }
 }
