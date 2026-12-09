@@ -14,3 +14,14 @@ export const LayoutCard = ({ t, layout, setLayout }) => (
     </div>
   </div>
 );
+
+export const LayoutSwitch = ({ t, layout, setLayout }) => (
+  <div className="flex justify-end mb-3">
+    <div className="hmi-seg" style={{ width: 230 }} data-testid="layout-switch">
+      {[["hmi", t.layoutHmi], ["classic", t.layoutClassic]].map(([k, l]) => (
+        <button key={k} onClick={() => setLayout(k)} data-testid={`layout-switch-${k}`} className={`font-head ${layout === k ? "on" : ""}`}
+          style={{ padding: "6px 4px", fontSize: 12 }}>{l}</button>
+      ))}
+    </div>
+  </div>
+);

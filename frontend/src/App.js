@@ -13,7 +13,7 @@ import { SettingsView } from "@/components/SettingsView";
 import { BottomNav, ChamberSwitch, DevicePicker } from "@/components/BottomNav";
 import { HmiTopBar } from "@/components/HmiTopBar";
 import { HmiChambers, useWide } from "@/components/HmiChambers";
-import { LayoutCard } from "@/components/LayoutCard";
+import { LayoutCard, LayoutSwitch } from "@/components/LayoutCard";
 import AlarmsView from "@/components/AlarmsView";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -278,6 +278,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
           </span>}
         </div>}
 
+        {view === "chambers" && detail == null && chambers.length > 0 && <LayoutSwitch t={t} layout={layout} setLayout={setLayout} />}
         {(view === "chambers" || view === "data") && chambers.length > 0 && !(hmi && view === "chambers" && (wide || detail != null)) && (
           <ChamberSwitch chambers={chambers} selected={ch?.id} setSelected={setSelected} t={t} dev={dev} plant={hmi ? null : state?.plant} />
         )}

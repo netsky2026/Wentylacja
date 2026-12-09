@@ -171,3 +171,4 @@ Termostat z histerezą, auto-chłodzenie, ręczne rozmrażanie, alarm gdy temp >
 - Wygląd „Panel HMI” (domyślny, przełącznik Klasyczny/Panel HMI w Ustawieniach, localStorage): HmiTopBar (pogoda z PLC out_temp/rain_mm/wind_ms, prąd, alarmy, zegar), HmiChamberCard (AUTO/RĘCZNY z potwierdzeniem, temp, CO₂, wilgotność, paski kurtyn/komina, Szczegóły), komputer: wszystkie komory obok siebie, telefon: wybór z belki. Nowy motyw „slate”. Iteracja 40: frontend 100%.
 - Zakładka Alarmy (aktywne + historia 30 dni, filtr komora/rodzaj, Potwierdź; kolekcja alarms; GET /api/alarms, POST /api/alarms/{id}/ack, rodzaje temp/co2/offline). Sezon na belce HMI: plant.season z PLC (0/1/2) ma pierwszeństwo, inaczej ręcznie (PUT /api/devices/{id}/season, operator+).
 - Progi alarmów: dodano temp. min. i wilgotność maks. (opcjonalne, puste = wyłączone); rodzaj alarmu „humidity”; walidacja min < maks.
+- Przełącznik wyglądu (Panel HMI / Klasyczny) także na stronie Komory (LayoutSwitch).
