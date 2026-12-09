@@ -41,7 +41,7 @@ export const ChamberScreen = ({ ch, t, send, canControl, dev, canRename, onRenam
     </div>
 
     <div className="grid gap-2 mb-3" style={{ gridTemplateColumns: "1fr 1fr" }}>
-      <Sensor icon={<Droplets size={11} />} label={t.humidity} value={Math.round(ch.humidity)} unit="%" testid={`chamber-${ch.id}-humidity`} />
+      <Sensor icon={<Droplets size={11} />} label={t.humidity} value={Math.round(ch.humidity)} unit="%" warn={ch.humidity_alarm} testid={`chamber-${ch.id}-humidity`} />
       <Sensor icon={<Wind size={11} />} label={t.co2} value={Math.round(ch.co2)} unit="ppm" warn={ch.co2_alarm} testid={`chamber-${ch.id}-co2`} />
     </div>
 

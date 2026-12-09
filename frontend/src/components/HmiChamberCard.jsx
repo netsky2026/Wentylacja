@@ -61,7 +61,7 @@ export const HmiChamberCard = ({ ch, t, dev, canControl, send, onDetails }) => (
     </div>
     <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
       <Tile icon={<Wind size={12} />} label={t.co2} value={Math.round(ch.co2)} unit="ppm" warn={ch.co2_alarm} testid={`hmi-${ch.id}-co2`} />
-      <Tile icon={<Droplets size={12} />} label={t.humidity} value={Math.round(ch.humidity)} unit="%" testid={`hmi-${ch.id}-humidity`} />
+      <Tile icon={<Droplets size={12} />} label={t.humidity} value={Math.round(ch.humidity)} unit="%" warn={ch.humidity_alarm} testid={`hmi-${ch.id}-humidity`} />
     </div>
     <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "4px 2px" }}>
       <Bar label={t.curtainRightFull} value={ch.curtain_right} testid={`hmi-${ch.id}-curtain-right`} />

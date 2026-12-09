@@ -52,7 +52,7 @@ export default function AlarmsView({ t, dev, canAck, tick }) {
         </select>
         <select className="num-input" style={sel} value={kind} onChange={(e) => setKind(e.target.value)} data-testid="alarms-filter-kind">
           <option value="">{t.alarmAllKinds}</option>
-          {["temp", "co2", "offline"].map((k) => <option key={k} value={k}>{t[`alarmKind_${k}`]}</option>)}
+          {["temp", "co2", "humidity", "offline"].map((k) => <option key={k} value={k}>{t[`alarmKind_${k}`]}</option>)}
         </select>
       </div>
       <div className="panel panel-pad" data-testid="alarms-active">

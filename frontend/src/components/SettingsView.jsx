@@ -16,14 +16,16 @@ import { AccessCard } from "@/components/AccessCard";
 import { Minus, Plus, Bell, BellOff, Check } from "lucide-react";
 
 const ChamberSettings = ({ ch, th, t, send, saveThreshold, dev, canRename, onRenamed }) => {
-  const [tmax, setTmax] = useState("");
-  const [cmax, setCmax] = useState("");
+  const [f, setF] = useState({ temp_min: "", temp_max: "", co2_max: "", hum_max: "" });
   const [saved, setSaved] = useState(false);
-  useEffect(() => { if (th) { setTmax(String(th.temp_max)); setCmax(String(th.co2_max)); } }, [th]);
+  useEffect(() => { if (th) setF(Object.fromEntries(Object.keys(f).map((k) => [k, th[k] == null ? "" : String(th[k])]))); }, [th]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
-    const a = parseFloat(tmax), b = parseFloat(cmax);
-    if (!Number.isFinite(a) || !Number.isFinite(b)) { toast.error(t.invalidValue); return; }
-    try { await saveThreshold(ch.id, a, b); } catch (e) { toast.error(t.saveFailed); return; }
+    const num = (v) => (v.trim() === "" ? null : parseFloat(v.replace(",", ".")));
+    const body = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, num(v)]));
+    if ([body.temp_max, body.co2_max].some((v) => !Number.isFinite(v)) || [body.temp_min, body.hum_max].some((v) => v != null && !Number.isFinite(v))) {
+      toast.error(t.invalidValue); return;
+    }
+    try { await saveThreshold(ch.id, body); } catch (e) { toast.error(e.response?.data?.detail?.toString?.() || t.saveFailed); return; }
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
@@ -49,12 +51,12 @@ const ChamberSettings = ({ ch, th, t, send, saveThreshold, dev, canRename, onRen
         </div>
       </div>
       <div className="grid gap-2 mb-3" style={{ gridTemplateColumns: "1fr 1fr" }}>
-        <label className="flex flex-col" style={{ gap: 4, fontSize: 11, color: "var(--muted)" }}>{t.tempMax}
-          <input type="number" step="0.5" className="num-input" data-testid={`threshold-${ch.id}-temp`} value={tmax} onChange={(e) => setTmax(e.target.value)} />
-        </label>
-        <label className="flex flex-col" style={{ gap: 4, fontSize: 11, color: "var(--muted)" }}>{t.co2Max}
-          <input type="number" step="100" className="num-input" data-testid={`threshold-${ch.id}-co2`} value={cmax} onChange={(e) => setCmax(e.target.value)} />
-        </label>
+        {[["temp_min", t.tempMin, "0.5", "temp-min"], ["temp_max", t.tempMax, "0.5", "temp"], ["co2_max", t.co2Max, "100", "co2"], ["hum_max", t.humMax, "1", "hum"]].map(([k, l, step, id]) => (
+          <label key={k} className="flex flex-col" style={{ gap: 4, fontSize: 11, color: "var(--muted)" }}>{l}
+            <input type="number" step={step} className="num-input" data-testid={`threshold-${ch.id}-${id}`} value={f[k]}
+              placeholder={k === "temp_min" || k === "hum_max" ? t.thOff : ""} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+          </label>
+        ))}
       </div>
       <button className="action-btn" data-testid={`threshold-${ch.id}-save`} onClick={save} style={{ width: "100%", padding: 10 }}>
         {saved ? <><Check size={15} /> {t.saved}</> : t.save}

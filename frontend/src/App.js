@@ -144,8 +144,8 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
     try { setThresholds((await axios.get(`${API}/devices/${devId}/thresholds`)).data.thresholds || []); } catch (e) { /* noop */ }
   }, [devId]);
 
-  const saveThreshold = useCallback(async (chamber, temp_max, co2_max) => {
-    await axios.put(`${API}/devices/${devId}/thresholds/${chamber}`, { temp_max, co2_max });
+  const saveThreshold = useCallback(async (chamber, th) => {
+    await axios.put(`${API}/devices/${devId}/thresholds/${chamber}`, th);
     loadThresholds();
   }, [devId, loadThresholds]);
 

@@ -56,7 +56,8 @@ MQTT_PASS = os.environ.get("MQTT_PASS", "")
 MQTT_TLS = False
 SAMPLE_S = 15
 ALARM_REMIND_S = 30 * 60
-DEFAULT_TH = {"temp_max": 28.0, "co2_max": 3000.0}
+DEFAULT_TH = {"temp_min": None, "temp_max": 28.0, "co2_max": 3000.0, "hum_max": None}
+TH_KEYS = tuple(DEFAULT_TH)
 LEGACY_DEVICE = "chlodnia-01"
 FERNET = Fernet(os.environ["BROKER_SECRET"].encode())
 
@@ -438,19 +439,24 @@ def state_error(p, device_id: str) -> str:
 def annotate(device_id: str, payload: dict) -> dict:
     for ch in payload["chambers"]:
         th = th_for(device_id, ch["id"])
-        ch["temp_max"], ch["co2_max"] = th["temp_max"], th["co2_max"]
-        ch["temp_alarm"] = bool(ch["on"] and ch["temp"] > th["temp_max"])
+        ch.update({k: th.get(k) for k in TH_KEYS})
+        lo = th.get("temp_min")
+        ch["temp_alarm"] = bool(ch["on"] and (ch["temp"] > th["temp_max"] or (lo is not None and ch["temp"] < lo)))
         ch["co2_alarm"] = bool(ch["co2"] > th["co2_max"])
-        ch["alarm"] = ch["temp_alarm"] or ch["co2_alarm"]
+        ch["humidity_alarm"] = bool(th.get("hum_max") is not None and ch["humidity"] > th["hum_max"])
+        ch["alarm"] = ch["temp_alarm"] or ch["co2_alarm"] or ch["humidity_alarm"]
     return payload
 
 
 def alarm_reason(ch: dict) -> str:
     r = []
     if ch.get("temp_alarm"):
-        r.append(f"temperatura {ch['temp']}°C > {ch.get('temp_max')}°C")
+        low = ch.get("temp_min") is not None and ch["temp"] < ch["temp_min"]
+        r.append(f"temperatura {ch['temp']}°C < {ch['temp_min']}°C" if low else f"temperatura {ch['temp']}°C > {ch.get('temp_max')}°C")
     if ch.get("co2_alarm"):
         r.append(f"CO₂ {int(ch['co2'])} ppm > {int(ch.get('co2_max'))} ppm")
+    if ch.get("humidity_alarm"):
+        r.append(f"wilgotność {round(ch['humidity'])}% > {round(ch['hum_max'])}%")
     return ", ".join(r)
 
 
@@ -616,7 +622,7 @@ async def load_registry():
                                    "season": d.get("season")}
     THRESHOLDS.clear()
     async for t in db.device_thresholds.find({}):
-        THRESHOLDS[(t["device_id"], t["chamber"])] = {"temp_max": t["temp_max"], "co2_max": t["co2_max"]}
+        THRESHOLDS[(t["device_id"], t["chamber"])] = {**DEFAULT_TH, **{k: t[k] for k in TH_KEYS if k in t}}
     for d in list(gateway.states):
         if d not in DEVICES or len(gateway.states[d]["chambers"]) != DEVICES[d]["chambers"]:
             gateway.states.pop(d, None)
@@ -767,7 +773,7 @@ async def ws_revalidator():
                     pass
 
 
-ALARM_KINDS = ("temp", "co2", "offline")
+ALARM_KINDS = ("temp", "co2", "humidity", "offline")
 OPEN_ALARMS: set = set()  # (device_id, chamber, kind)
 
 
@@ -795,9 +801,9 @@ async def alarm_close(device_id: str, chamber: Optional[int], kind: str):
 
 
 async def track_chamber_alarms(device_id: str, ch: dict):
-    for kind in ("temp", "co2"):
+    for kind in ("temp", "co2", "humidity"):
         if ch.get(f"{kind}_alarm"):
-            await alarm_open(device_id, ch["id"], kind, alarm_reason({**ch, "temp_alarm": kind == "temp", "co2_alarm": kind == "co2"}))
+            await alarm_open(device_id, ch["id"], kind, alarm_reason({**ch, **{f"{k}_alarm": k == kind for k in ("temp", "co2", "humidity")}}))
         else:
             await alarm_close(device_id, ch["id"], kind)
 
@@ -1025,8 +1031,10 @@ class CommandIn(BaseModel):
 
 
 class ThresholdIn(BaseModel):
+    temp_min: Optional[float] = Field(default=None, ge=-20, le=60)
     temp_max: float = Field(ge=-20, le=60)
     co2_max: float = Field(ge=300, le=20000)
+    hum_max: Optional[float] = Field(default=None, ge=10, le=100)
 
 
 class BrokerIn(BaseModel):
@@ -1661,10 +1669,14 @@ async def set_threshold(device_id: str, chamber: int, body: ThresholdIn, user: d
     d = device_or_404(user, device_id)
     if not 0 <= chamber < d["chambers"]:
         raise HTTPException(404, "unknown chamber")
-    th = {"temp_max": round(body.temp_max, 1), "co2_max": float(round(body.co2_max))}
+    if body.temp_min is not None and body.temp_min >= body.temp_max:
+        raise HTTPException(422, "Temperatura min. musi być niższa od maks.")
+    th = {"temp_min": None if body.temp_min is None else round(body.temp_min, 1), "temp_max": round(body.temp_max, 1),
+          "co2_max": float(round(body.co2_max)), "hum_max": None if body.hum_max is None else float(round(body.hum_max))}
     THRESHOLDS[(device_id, chamber)] = th
     await db.device_thresholds.update_one({"device_id": device_id, "chamber": chamber}, {"$set": th}, upsert=True)
-    await log_event("info", f"{d['name']} – {ch_name(device_id, chamber)}: progi temp ≤ {th['temp_max']}°C, CO₂ ≤ {int(th['co2_max'])} ppm",
+    await log_event("info", f"{d['name']} – {ch_name(device_id, chamber)}: progi temp {th['temp_min'] if th['temp_min'] is not None else '–'}…{th['temp_max']}°C, "
+                    f"CO₂ ≤ {int(th['co2_max'])} ppm, wilg. ≤ {th['hum_max'] if th['hum_max'] is not None else '–'}%",
                     {"user": user["email"]}, device_id)
     st = gateway.states.get(device_id)
     if st:
