@@ -14,6 +14,7 @@ import { BottomNav, ChamberSwitch, DevicePicker } from "@/components/BottomNav";
 import { HmiTopBar } from "@/components/HmiTopBar";
 import { HmiChambers, useWide } from "@/components/HmiChambers";
 import { LayoutCard } from "@/components/LayoutCard";
+import AlarmsView from "@/components/AlarmsView";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 document.documentElement.dataset.theme = localStorage.getItem("theme") || "green";
@@ -91,6 +92,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
   const [layout, setLayoutRaw] = useState(() => localStorage.getItem("layout") || "hmi");
   const setLayout = (l) => { setLayoutRaw(l); localStorage.setItem("layout", l); };
   const [detail, setDetail] = useState(null);
+  const [alarmTick, setAlarmTick] = useState(0);
   const setView = (v) => { setViewRaw(v); setDetail(null); };
   const hmi = layout === "hmi";
   const wide = useWide();
@@ -201,6 +203,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
       ws.onmessage = (e) => {
         const msg = JSON.parse(e.data);
         if (msg.type === "state") setStates((p) => ({ ...p, [msg.payload.device_id]: msg.payload }));
+        else if (msg.type === "alarms_changed") setAlarmTick((x) => x + 1);
         else if (msg.type === "event") {
           const ev = msg.event;
           if (!ev.device_id || ev.device_id === devRef.current) setEvents((p) => [ev, ...p].slice(0, 50));
@@ -257,7 +260,8 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
         )}
 
         {hmi && view !== "overview" && view !== "settings" && devices?.length > 0 && (
-          <HmiTopBar t={t} dev={dev} state={state} online={online} brokerConnected={brokerConnected} />
+          <HmiTopBar t={t} dev={dev} state={state} online={online} brokerConnected={brokerConnected}
+            canControl={canControl} onChanged={loadDevices} onAlarms={() => setView("alarms")} />
         )}
 
         {(!hmi || view === "settings") && view !== "overview" && <div className="panel flex items-center justify-between mb-3" data-testid="status-bar" style={{ padding: "9px 14px" }}>
@@ -297,6 +301,8 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
             onUserChange={onUserChange} clientTheme={brand.theme} site={site} reloadSite={reloadSite} />
         </>) : chambers.length === 0 ? (
           <div className="panel panel-pad" style={{ color: "var(--muted)", textAlign: "center", fontSize: 13 }}>{dev ? t.waitingData : "…"}</div>
+        ) : view === "alarms" ? (
+          <AlarmsView t={t} dev={dev} canAck={canControl} tick={alarmTick} />
         ) : view === "chambers" && hmi ? (
           <HmiChambers t={t} chambers={chambers} ch={ch} dev={dev} canControl={canControl} send={send} setSelected={setSelected}
             detail={detail} setDetail={setDetail} canRename={["admin", "superadmin"].includes(user.role)} onRenamed={loadDevices} />
@@ -307,7 +313,8 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
           <DataView t={t} ch={ch} deviceId={devId} plant={state?.plant} history={history} plantHistory={plantHistory} events={events} dev={dev} isSuper={user.role === "superadmin"} />
         )}
       </div>
-      <BottomNav view={view} setView={setView} t={t} showOverview={(devices?.length || 0) > 1} />
+      <BottomNav view={view} setView={setView} t={t} showOverview={(devices?.length || 0) > 1}
+        alarmCount={(state?.chambers || []).filter((c) => c.alarm).length + (dev && !online ? 1 : 0)} />
       <Toaster theme={["light", "lightblue"].includes(theme) ? "light" : "dark"} position="top-center" />
     </div>
   );

@@ -413,3 +413,7 @@ input[type=checkbox] { accent-color: var(--primary); }
   .hmi-top-chips .hmi-chip { flex: 0 0 auto; }
   .hmi-top-id { gap: 18px; }
 }
+
+.nav-badge { position: absolute; top: -6px; right: -10px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--accent);
+  color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
+.alarm-row-active { border-color: rgba(248,81,73,0.45); background: rgba(248,81,73,0.08); }

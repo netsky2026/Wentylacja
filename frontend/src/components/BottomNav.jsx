@@ -1,14 +1,15 @@
-import { LayoutGrid, LineChart, Settings, Building2, Zap } from "lucide-react";
+import { LayoutGrid, LineChart, Settings, Building2, Zap, Bell } from "lucide-react";
 
-export const BottomNav = ({ view, setView, t, showOverview }) => {
+export const BottomNav = ({ view, setView, t, showOverview, alarmCount = 0 }) => {
   const items = [...(showOverview ? [["overview", t.overview, Building2]] : []),
-    ["chambers", t.chambers, LayoutGrid], ["data", t.details, LineChart], ["settings", t.settingsTab, Settings]];
+    ["chambers", t.chambers, LayoutGrid], ["data", t.details, LineChart], ["alarms", t.alarmsTab, Bell], ["settings", t.settingsTab, Settings]];
   return (
     <nav className="bottom-nav" data-testid="bottom-nav">
       {items.map(([k, label, Icon]) => (
         <button key={k} data-testid={`nav-${k}`} onClick={() => setView(k)}
           className={`bottom-nav-btn ${view === k ? "active" : ""}`}>
-          <Icon size={20} />
+          <span style={{ position: "relative", display: "inline-flex" }}><Icon size={20} />
+            {k === "alarms" && alarmCount > 0 && <span className="nav-badge" data-testid="nav-alarms-badge">{alarmCount}</span>}</span>
           <span>{label}</span>
         </button>
       ))}

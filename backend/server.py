@@ -391,8 +391,10 @@ def sanitize_state(p, device_id: str) -> Optional[dict]:
             out["manual"] = {k: float(man[k]) for k in VENT_FIELDS if _num(man.get(k))}
         chambers.append(out)
     plant_in = p.get("plant") if isinstance(p.get("plant"), dict) else {}
-    return {"device_id": device_id, "model": str(p.get("model", ""))[:64], "chambers": chambers,
-            "plant": {k: float(plant_in[k]) for k in PLANT_FIELDS if _num(plant_in.get(k))}, "ts": now_iso()}
+    plant = {k: float(plant_in[k]) for k in PLANT_FIELDS if _num(plant_in.get(k))}
+    if _num(plant_in.get("season")) and int(plant_in["season"]) in (0, 1, 2):
+        plant["season"] = int(plant_in["season"])
+    return {"device_id": device_id, "model": str(p.get("model", ""))[:64], "chambers": chambers, "plant": plant, "ts": now_iso()}
 
 
 def json_error_pl(e: json.JSONDecodeError) -> str:
@@ -610,7 +612,8 @@ async def load_registry():
         DEVICES[d["device_id"]] = {"client_id": d["client_id"], "client_name": clients.get(d["client_id"], "?"),
                                    "name": d["name"], "chambers": d["chambers"], "simulated": d.get("simulated", False),
                                    "chamber_names": d.get("chamber_names", {}),
-                                   "auto_return": cdocs.get(d["client_id"], {}).get("auto_return", "00:00")}
+                                   "auto_return": cdocs.get(d["client_id"], {}).get("auto_return", "00:00"),
+                                   "season": d.get("season")}
     THRESHOLDS.clear()
     async for t in db.device_thresholds.find({}):
         THRESHOLDS[(t["device_id"], t["chamber"])] = {"temp_max": t["temp_max"], "co2_max": t["co2_max"]}
@@ -764,6 +767,41 @@ async def ws_revalidator():
                     pass
 
 
+ALARM_KINDS = ("temp", "co2", "offline")
+OPEN_ALARMS: set = set()  # (device_id, chamber, kind)
+
+
+def alarm_doc(d: dict) -> dict:
+    d["id"] = str(d.pop("_id"))
+    return d
+
+
+async def alarm_open(device_id: str, chamber: Optional[int], kind: str, reason: str):
+    if (device_id, chamber, kind) in OPEN_ALARMS:
+        return
+    OPEN_ALARMS.add((device_id, chamber, kind))
+    cid = DEVICES[device_id]["client_id"]
+    await db.alarms.insert_one({"device_id": device_id, "client_id": cid, "chamber": chamber, "kind": kind, "reason": reason,
+                                "start": now_iso(), "end": None, "ack_by": None, "ack_at": None})
+    await broadcast({"type": "alarms_changed", "device_id": device_id}, cid)
+
+
+async def alarm_close(device_id: str, chamber: Optional[int], kind: str):
+    if (device_id, chamber, kind) not in OPEN_ALARMS:
+        return
+    OPEN_ALARMS.discard((device_id, chamber, kind))
+    await db.alarms.update_many({"device_id": device_id, "chamber": chamber, "kind": kind, "end": None}, {"$set": {"end": now_iso()}})
+    await broadcast({"type": "alarms_changed", "device_id": device_id}, DEVICES[device_id]["client_id"])
+
+
+async def track_chamber_alarms(device_id: str, ch: dict):
+    for kind in ("temp", "co2"):
+        if ch.get(f"{kind}_alarm"):
+            await alarm_open(device_id, ch["id"], kind, alarm_reason({**ch, "temp_alarm": kind == "temp", "co2_alarm": kind == "co2"}))
+        else:
+            await alarm_close(device_id, ch["id"], kind)
+
+
 async def save_alarm_state():
     await db.alarm_state.update_one({"_id": "main"}, {"$set": {"active": alarm_active}}, upsert=True)
 
@@ -790,6 +828,7 @@ async def send_alarm(client_id: str, subject: str, body: str, kind: str):
 async def alarm_notifier():
     doc = await db.alarm_state.find_one({"_id": "main"}) or {}
     alarm_active.update({k: v for k, v in doc.get("active", {}).items() if ":" in k})
+    OPEN_ALARMS.update([(a["device_id"], a["chamber"], a["kind"]) async for a in db.alarms.find({"end": None})])
     while True:
         await asyncio.sleep(5)
         now = time.time()
@@ -799,6 +838,7 @@ async def alarm_notifier():
                     continue
                 cid = DEVICES[device_id]["client_id"]
                 for ch in st["chambers"]:
+                    await track_chamber_alarms(device_id, ch)
                     key, name = f"{device_id}:{ch['id']}", f"{dev_label(device_id)} – {ch_name(device_id, ch['id'])}"
                     last = alarm_active.get(key)
                     if ch.get("alarm"):
@@ -847,6 +887,7 @@ async def conn_monitor():
                     if st["online"] is False:
                         gap = fmt_gap(now - st["changed_at"])
                         await log_event("info", f"{label}: sterownik znów online (przerwa {gap})", {"user": "system"}, device_id)
+                        await alarm_close(device_id, None, "offline")
                         if st.get("alerted"):
                             await notify_conn(cid, f"Połączenie przywrócone: {label}", f"Sterownik znów wysyła dane. Przerwa: {gap}.", "conn_restored")
                     st.update(online=True, changed_at=now, alerted=False)
@@ -856,6 +897,7 @@ async def conn_monitor():
                     if now - seen >= OFFLINE_AFTER_S:
                         st.update(online=False, changed_at=gateway.last_seen.get(device_id) or st.get("changed_at") or now, alerted=False)
                         await log_event("warning", f"{label}: sterownik offline – brak danych", {"user": "system"}, device_id)
+                        await alarm_open(device_id, None, "offline", "Sterownik nie wysyła danych")
                         changed = True
                 elif not online and st["online"] is False and not st.get("alerted"):
                     cfg = await db.alarm_settings.find_one({"_id": cid}) or {}
@@ -966,7 +1008,7 @@ def device_view(device_id: str, user: dict) -> dict:
     d = DEVICES[device_id]
     out = {"device_id": device_id, "name": d["name"], "client_id": d["client_id"], "client_name": d["client_name"],
            "chambers": d["chambers"], "chamber_names": d["chamber_names"], "simulated": d["simulated"],
-           "auto_return": d["auto_return"], "online": gateway.is_online(device_id),
+           "auto_return": d["auto_return"], "online": gateway.is_online(device_id), "season": d["season"],
            "state": gateway.states.get(device_id)}
     if user["role"] == "superadmin":
         out.update({"state_topic": state_topic(device_id), "command_topic": command_topic(device_id)})
@@ -1496,7 +1538,7 @@ async def put_auto_return(body: AutoReturnIn, client_id: Optional[str] = None, u
 async def reset_device_data(device_id: str, user: dict = Depends(require("superadmin"))):
     device_or_404(user, device_id)
     n = 0
-    for coll in ("plc_history", "plc_plant_history", "plc_events", "meter_daily", "cycles", "mqtt_sent"):
+    for coll in ("plc_history", "plc_plant_history", "plc_events", "meter_daily", "cycles", "mqtt_sent", "alarms"):
         n += (await db[coll].delete_many({"device_id": device_id})).deleted_count
     await db.meter_last.delete_one({"_id": device_id})
     for k in [k for k in alarm_active if k.startswith(f"{device_id}:")]:
@@ -1504,6 +1546,48 @@ async def reset_device_data(device_id: str, user: dict = Depends(require("supera
     await save_alarm_state()
     await log_event("warning", f"{dev_label(device_id)}: wyczyszczono wszystkie dane (start od zera)", {"user": user["email"], "deleted": n}, device_id)
     return {"ok": True, "deleted": n}
+
+
+@api.get("/alarms")
+async def list_alarms(device_id: str, chamber: Optional[int] = None, kind: Optional[str] = None, days: int = 30,
+                      user: dict = Depends(require("viewer"))):
+    device_or_404(user, device_id)
+    q: dict = {"device_id": device_id}
+    if chamber is not None:
+        q["chamber"] = chamber
+    if kind:
+        if kind not in ALARM_KINDS:
+            raise HTTPException(422, "unknown kind")
+        q["kind"] = kind
+    since = (datetime.now(timezone.utc) - timedelta(days=max(1, min(days, 365)))).isoformat()
+    active = [alarm_doc(a) async for a in db.alarms.find({**q, "end": None}).sort("start", -1)]
+    hist = [alarm_doc(a) async for a in db.alarms.find({**q, "end": {"$ne": None}, "start": {"$gte": since}}).sort("start", -1).limit(500)]
+    return {"active": active, "history": hist}
+
+
+@api.post("/alarms/{alarm_id}/ack")
+async def ack_alarm(alarm_id: str, user: dict = Depends(require("operator"))):
+    a = await db.alarms.find_one({"_id": ObjectId(alarm_id)}) if ObjectId.is_valid(alarm_id) else None
+    if not a or not visible(user, a["device_id"]):
+        raise HTTPException(404, "Not found")
+    if not a.get("ack_at"):
+        await db.alarms.update_one({"_id": a["_id"]}, {"$set": {"ack_by": user.get("name") or user["email"], "ack_at": now_iso()}})
+        await broadcast({"type": "alarms_changed", "device_id": a["device_id"]}, a["client_id"])
+    return alarm_doc(await db.alarms.find_one({"_id": a["_id"]}))
+
+
+class SeasonIn(BaseModel):
+    season: Optional[int] = Field(default=None, ge=0, le=2)
+
+
+@api.put("/devices/{device_id}/season")
+async def set_season(device_id: str, body: SeasonIn, user: dict = Depends(require("operator"))):
+    device_or_404(user, device_id)
+    await db.devices.update_one({"device_id": device_id}, {"$set": {"season": body.season}})
+    DEVICES[device_id]["season"] = body.season
+    names = {0: "zima", 1: "przejściowy", 2: "lato", None: "brak"}
+    await log_event("info", f"{dev_label(device_id)}: sezon ustawiony ręcznie – {names[body.season]}", {"user": user["email"]}, device_id)
+    return {"season": body.season}
 
 
 @api.get("/plc-scale")

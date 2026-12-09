@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Thermometer, CloudRain, Wind, Zap, Bell } from "lucide-react";
+import { SeasonChip } from "@/components/SeasonChip";
 
 const Chip = ({ icon, label, value, unit, testid }) => (
   <div className="hmi-chip" data-testid={testid}>
@@ -22,7 +23,7 @@ const Clock = () => {
 
 const n1 = (v) => v.toFixed(1).replace(".", ",");
 
-export const HmiTopBar = ({ t, dev, state, online, brokerConnected }) => {
+export const HmiTopBar = ({ t, dev, state, online, brokerConnected, canControl, onChanged, onAlarms }) => {
   const p = state?.plant || {};
   const alarms = (state?.chambers || []).filter((c) => c.alarm).length;
   return (
@@ -37,7 +38,7 @@ export const HmiTopBar = ({ t, dev, state, online, brokerConnected }) => {
             {!brokerConnected ? t.brokerDisconnected : online ? t.deviceOnline : t.deviceOffline}
           </div>
         </div>
-        <div className={`hmi-chip ${alarms ? "hmi-alarm-chip" : "hmi-ok-chip"}`} data-testid="hmi-alarms">
+        <div className={`hmi-chip ${alarms ? "hmi-alarm-chip" : "hmi-ok-chip"}`} data-testid="hmi-alarms" onClick={onAlarms} style={{ cursor: "pointer" }}>
           <Bell size={18} /><span className="font-head" style={{ fontSize: 22, fontWeight: 700 }}>{alarms || "OK"}</span>
         </div>
       </div>
@@ -45,6 +46,7 @@ export const HmiTopBar = ({ t, dev, state, online, brokerConnected }) => {
         {p.out_temp != null && <Chip icon={<Thermometer size={16} />} label={t.outTemp} value={n1(p.out_temp)} unit="°C" testid="hmi-out-temp" />}
         {p.rain_mm != null && <Chip icon={<CloudRain size={16} />} label={t.rain} value={n1(p.rain_mm)} unit="mm" testid="hmi-rain" />}
         {p.wind_ms != null && <Chip icon={<Wind size={16} />} label={t.wind} value={n1(p.wind_ms)} unit="m/s" testid="hmi-wind" />}
+        <SeasonChip t={t} dev={dev} plant={p} canEdit={canControl} onChanged={onChanged} />
         {p.power_kw != null && <Chip icon={<Zap size={16} />} label={t.ppTitle} value={n1(p.power_kw)} unit="kW" testid="hmi-power" />}
         <Clock />
       </div>
