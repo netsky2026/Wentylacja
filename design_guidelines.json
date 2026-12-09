@@ -1,129 +1,197 @@
 {
-  "project_name": "Marco Polo Wentylacja - Business Card Welcome Page",
-  "app_type": "landing_page",
-  "target_audience": "Piggery farm owners, ventilation operators, PLC technicians, and farm managers in Poland using Fatek PLC / MQTT system",
-  "design_philosophy": {
-    "archetype": "THE PERFORMANCE PRO / TACTICAL MINIMALISM",
-    "theme": "Dark Moody Industrial IoT with Emerald Green Accent",
-    "core_principles": [
-      "Tactical Industrial Aesthetic: High contrast telemetry look with dark matte surfaces (#0A0A0A) and glowing status indicators (#34A56A).",
-      "Immediate Action: Focus on zero-friction access to the live ventilation control system via 'Zaloguj' CTA and tenant link auto-routing.",
-      "Data Trust & Precision: Feature real-time simulated telemetry metrics (temperature, humidity, CO2, curtain status, fan speeds) to build immediate confidence.",
-      "Mobile-First & PWA First: Perfectly optimized for 390px mobile screens (one-handed thumb control) scaling elegantly to 1920px widescreen dashboard displays."
-    ]
+  "project_title": "Fatek Piggery Ventilation HMI Dashboard (Chlewnia PWA)",
+  "app_type": "hybrid_fullstack dashboard / mobile_web_app (PWA)",
+  "language": "Polish (PL) primary UI, English secondary",
+  "design_archetype": "ARCHETYPE 2: THE PERFORMANCE PRO & INDUSTRIAL TACTICAL HMI",
+  "archetype_notes": "Mixes industrial SCADA/HMI panel ergonomics (Weintek/Fatek P5 tactile high-density indicators) with modern Swiss clarity, high-contrast dark slate backgrounds, luminous mint green status triggers, and precision data badges.",
+  "theme_system": {
+    "default_theme": "green (HMI Slate + Mint Green inspired by reference HMI screenshot)",
+    "variable_driven": true,
+    "concrete_css_variables": {
+      "default_green_hmi": {
+        "--bg": "#0D1117",
+        "--card": "#161B22",
+        "--surface": "#0F141C",
+        "--surface2": "#21262D",
+        "--border": "#30363D",
+        "--text": "#F0F6FC",
+        "--muted": "#8B949E",
+        "--primary": "#2EA043",
+        "--primary-rgb": "46, 160, 67",
+        "--primary-mint": "#3FB950",
+        "--primary-mint-glow": "rgba(63, 185, 80, 0.25)",
+        "--on-primary": "#0D1117",
+        "--primary-text": "#7EE787",
+        "--accent": "#F85149",
+        "--green": "#2EA043",
+        "--warn-text": "#D29922",
+        "--warn-bg": "rgba(210, 153, 34, 0.12)",
+        "--warn-border": "rgba(210, 153, 34, 0.35)",
+        "--grid": "#161B22",
+        "--axis": "#484F58",
+        "--off": "#30363D",
+        "--frame": "#484F58",
+        "--nav-bg": "rgba(13, 17, 23, 0.92)",
+        "--glass": "linear-gradient(160deg, #1C2128 0%, #161B22 100%)",
+        "--thumb": "#30363D",
+        "--status": "#2EA043"
+      },
+      "alarm_colors": {
+        "alarm_red": "#F85149",
+        "alarm_red_rgb": "248, 81, 73",
+        "alarm_glow": "rgba(248, 81, 73, 0.28)",
+        "alarm_bg": "rgba(248, 81, 73, 0.12)"
+      }
+    }
   },
   "typography": {
-    "headline_font": "Barlow Condensed, sans-serif",
-    "body_font": "JetBrains Mono, monospace",
-    "font_weights": {
-      "light": 400,
-      "medium": 500,
-      "semibold": 600,
-      "bold": 700
-    },
+    "font_family_headings": "'Barlow Condensed', sans-serif",
+    "font_family_body_data": "'JetBrains Mono', monospace",
+    "font_family_sans_ui": "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
     "hierarchy": {
-      "h1": "text-4xl sm:text-5xl lg:text-6xl font-bold uppercase tracking-tight font-head",
-      "h2": "text-2xl sm:text-3xl lg:text-4xl font-bold uppercase tracking-wide font-head",
-      "h3": "text-xl sm:text-2xl font-semibold font-head",
-      "subheading": "text-sm sm:text-base text-muted tracking-wide font-mono",
-      "body": "text-sm sm:text-base font-mono leading-relaxed",
-      "label": "text-xs font-mono tracking-wider uppercase text-muted"
-    }
-  },
-  "colors": {
-    "mode": "dark",
-    "variables": {
-      "--bg": "#0A0A0A",
-      "--card": "#141414",
-      "--border": "#262626",
-      "--text": "#F5F5F7",
-      "--muted": "#8E8E93",
-      "--primary": "#34A56A",
-      "--primary-rgb": "52, 165, 106",
-      "--on-primary": "#0A0A0A",
-      "--primary-text": "#d4f0e0",
-      "--accent": "#FF3B30",
-      "--green": "#30D158",
-      "--surface": "#0d0d0d",
-      "--surface2": "#2a2f35"
+      "h1_screen_title": "text-2xl sm:text-3xl font-head font-bold uppercase tracking-wider",
+      "h2_chamber_name": "text-xl sm:text-2xl font-head font-bold tracking-wide",
+      "h3_card_heading": "text-lg sm:text-xl font-head font-semibold",
+      "hero_temperature": "text-5xl sm:text-6xl font-head font-bold leading-none tracking-tight",
+      "metric_label": "text-xs font-sans uppercase tracking-widest text-[var(--muted)]",
+      "sensor_value": "text-xl sm:text-2xl font-head font-bold text-[var(--text)]",
+      "sensor_unit": "text-xs font-mono font-medium text-[var(--muted)] ml-1",
+      "badge_text": "text-[11px] font-sans font-bold tracking-wider uppercase",
+      "hmi_toggle_text": "text-sm sm:text-base font-head font-bold tracking-wider"
     },
-    "tailored_palette": {
-      "background": "#0A0A0A",
-      "card_bg": "#141414",
-      "card_border": "#262626",
-      "primary_green": "#34A56A",
-      "alert_red": "#FF3B30",
-      "status_green": "#30D158",
-      "text_main": "#F5F5F7",
-      "text_muted": "#8E8E93"
-    }
-  },
-  "layout_and_structure": {
-    "screen_type": "Single-Screen Welcome / Landing Page (Wizytówka)",
-    "viewport_behavior": "Strict 100vh viewport fitting on desktop without accidental vertical overflow, responsive single scroll container on mobile (390px).",
-    "grid_system": "12-column Swiss grid on desktop (lg:grid-cols-12 gap-8), single column on mobile (grid-cols-1 gap-4).",
-    "hero_section": {
-      "col_span": "lg:col-span-7",
-      "elements": [
-        "Brand identity with logo icon, title 'Marco Polo Wentylacja', and status badge 'Fatek PLC / MQTT System Active'",
-        "Headline (PL): 'INTELLIGENTNE STEROWANIE WENTYLACJĄ W CHLEWNI'",
-        "Headline (EN): 'INTELLIGENT BARN VENTILATION CONTROL'",
-        "Tagline: 'Precyzyjna kontrola temperatury, wilgotności, CO₂ oraz klap i kominów wentylacyjnych w Twoich komorach.'",
-        "Primary CTA: 'ZALOGUJ SIĘ DO SYSTEMU' (opens login modal or redirects to auth screen) with green neon subtle glow",
-        "Language switch (PL / EN) in top-right floating header glass panel",
-        "Client link handling: ?klient=... parameter automatically bypasses landing and forwards to direct login screen if present."
-      ]
-    },
-    "telemetry_card_section": {
-      "col_span": "lg:col-span-5",
-      "elements": [
-        "Interactive / Animated Telemetry Preview Card ('Kolekcja Komór Live')",
-        "Live sensor pills showing simulated real-time stats (Temp: 21.4°C, Wilgotność: 62%, CO₂: 780 ppm, Klapy: 45% Uchylone, Komin: RUNNING)",
-        "Hero Image overlay with dark moody industrial farm fan or piggery interior (dark overlay with gradient transition to #141414)",
-        "System state badges: Broker MQTT Online, Sterownik Fatek Active, Alarm System Ready"
-      ]
-    },
-    "contact_block": {
-      "visibility_rule": "Hidden by default if empty. Displayed at bottom of card if phone/email filled in Settings or props.",
-      "fields": ["Infolinia Techniczna / Telefon", "Adres E-mail Wsparcia"]
-    }
-  },
-  "media_assets": {
-    "hero_images": [
-      {
-        "url": "https://images.unsplash.com/photo-1695760177249-85c742906940?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTN8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBmYXJtJTIwYmFybiUyMHZlbnRpbGF0aW9uJTIwaW5kdXN0cmlhbHxlbnwwfHx8fDE3OTI1NjM1MjB8MA&ixlib=rb-4.1.0&q=85",
-        "description": "Industrial barn ventilation fan with metal housing - ideal dark moody backdrop",
-        "category": "hero_background"
-      },
-      {
-        "url": "https://images.pexels.com/photos/6791938/pexels-photo-6791938.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
-        "description": "Clean modern piggery facility interior showing chamber pens",
-        "category": "feature_card"
-      }
+    "rules": [
+      "NO Inter or generic sans for headings.",
+      "Headings strictly Barlow Condensed with tight tracking and uppercase style for industrial vigor.",
+      "Sensor values, registers, temperatures, and telemetry strictly in JetBrains Mono or Barlow Condensed with explicit units.",
+      "Never exceed text-6xl for big temperatures."
     ]
   },
-  "motion_and_interactions": {
-    "login_button_hover": "Hover state escalates shadow to box-shadow: 0 0 24px rgba(52,165,106,0.4) and subtle translateY(-2px)",
-    "telemetry_pulses": "Green LED indicators pulse gently with 1.8s ease-in-out infinite animation",
-    "curtain_animation": "Simulated vent curtain position bar animates smoothly on slider hover or state cycle",
-    "reduced_motion": "Respects prefers-reduced-motion media query by disabling pulse and slide effects"
+  "layout_and_responsive_strategy": {
+    "viewport_behavior": {
+      "mobile_phone": {
+        "breakpoint": "< 768px (targeted for 390px iPhone & Android)",
+        "display_mode": "Single chamber view selected from the horizontal top Chamber Tab Bar (as user specified: 'na tel myślę żeby tak jak w tej chwili wybierać z belki komory, po 1 komorze na raz bo inaczej za szeroko')",
+        "wrap_class": "mobile-wrap max-w-full px-3 pb-24 pt-3 mx-auto"
+      },
+      "tablet": {
+        "breakpoint": "768px - 1199px",
+        "display_mode": "2 columns responsive chamber cards grid when in Overview/Multi mode, or wide single chamber with side-by-side controls in detailed view"
+      },
+      "desktop": {
+        "breakpoint": ">= 1200px",
+        "display_mode": "Multi-chamber side-by-side HMI layout (3 to 4 columns matching the reference HMI screenshot: 'na komputerze chamber cards side by side like the screenshot')",
+        "grid": "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 max-w-[1720px] mx-auto px-4"
+      }
+    },
+    "bento_spacing_scale": {
+      "container_padding": "p-3 sm:p-4 lg:p-5",
+      "card_gap": "gap-3 sm:gap-4",
+      "internal_cell_padding": "p-3 sm:p-4"
+    }
   },
-  "testing_and_data_testids": {
-    "welcome_container": "welcome-page-container",
-    "brand_logo": "welcome-brand-logo",
-    "brand_title": "welcome-brand-title",
-    "login_button": "welcome-login-button",
-    "lang_toggle_pl": "welcome-lang-pl",
-    "lang_toggle_en": "welcome-lang-en",
-    "contact_block": "welcome-contact-block",
-    "telemetry_preview": "welcome-telemetry-preview",
-    "status_broker": "welcome-status-broker"
+  "component_specifications": {
+    "top_status_bar": {
+      "description": "Comprehensive industrial HMI master banner displaying plant telemetry, weather, and PLC communication status.",
+      "position": "Sticky top-0 z-40 bg-[var(--surface)]/95 backdrop-blur-md border-b border-[var(--border)]",
+      "required_elements": [
+        {
+          "name": "Farm Identity & Multi-Controller Picker",
+          "details": "Displays Farm Name (client_name), Controller Name, and Chamber Count badge. If multiple PLCs exist, allows quick switching via custom select.",
+          "test_id": "top-bar-farm-picker"
+        },
+        {
+          "name": "Weather On Top Bar (Outside Temp, Rain mm, Wind m/s)",
+          "details": "Direct from PLC sensors (fields: temp_out / temp_zewn, rain_mm, wind_ms). User constraint: 'z czujników sterownika (fields from PLC, hide if absent)'. Show icon + value + unit. Example: [Sun/Thermometer: 14.2°C] [CloudRain: 0.0 mm] [Wind: 2.8 m/s].",
+          "test_id": "top-bar-weather"
+        },
+        {
+          "name": "Plant Power & Water",
+          "details": "Plant-wide active power in kW (e.g., 'Prąd: 14.8 kW') and accumulated water consumption if present.",
+          "test_id": "top-bar-plant-power"
+        },
+        {
+          "name": "Alarms & System Status",
+          "details": "Live Alarm counter badge with flashing red indicator if > 0 ('ALARM 2' or 'OK' in mint green), Broker/PLC online LED, and dynamic Clock + Date (e.g. '14:32:05 15.05.2026').",
+          "test_id": "top-bar-alarms-clock"
+        }
+      ]
+    },
+    "chamber_card": {
+      "description": "Tactile, HMI-styled ventilation chamber unit matching the screenshot layout and adapted for mobile & desktop.",
+      "elements": [
+        {
+          "header": "Chamber Name (Komora 1, 2...) with inline status badge (OK in mint green / ALARM in animated pulsing red).",
+          "test_id": "chamber-card-header"
+        },
+        {
+          "mode_toggle": "Tactile AUTO / RĘCZNY segmented switch. Clicking prompts immediate toggle with quick confirmation toast ('Zmieniono tryb na RĘCZNY' / 'Zmieniono tryb na AUTO'). Active state: mint green fill for AUTO, warm amber for RĘCZNY.",
+          "test_id": "chamber-mode-toggle"
+        },
+        {
+          "temperature_hero": "Dominant font-head number (e.g. 21.4°C) with setpoint target (e.g. 'Zadana: 20.5°C') and heating active flame badge. Alarm red if temperature exceeds thresholds.",
+          "test_id": "chamber-temp-hero"
+        },
+        {
+          "climate_subgrid": "Two compact high-contrast tiles: Wilgotność (Humidity %) and CO2 (ppm). CO2 turns warning-red if threshold exceeded.",
+          "test_id": "chamber-climate-tiles"
+        },
+        {
+          "ventilation_progress_bars": "3 visual telemetry indicators: Kurtyna Lewa (% open), Komin (% open), Kurtyna Prawa (% open). Implemented with custom graphical window blinds / bar gauges with tactile percentage badges.",
+          "test_id": "chamber-ventilation-gauges"
+        },
+        {
+          "action_footer": "Szczegóły / Sterowanie button opening deep chamber detail view (curtain window visual, manual sliders, cycle batch info, and history).",
+          "test_id": "chamber-details-btn"
+        }
+      ]
+    },
+    "chamber_detail_screen": {
+      "description": "Full deep-dive screen for a selected chamber.",
+      "elements": [
+        "Interactive Curtain Window schematic with animated mullions and rising blinds",
+        "Chimney radial or vertical bar percentage gauge",
+        "Tactile Manual Sliders for Left Curtain, Right Curtain, Chimney (active in RĘCZNY mode)",
+        "Cycle card (Chów: Day of cycle, piglet count, target curve)",
+        "Quick threshold adjustment and alarm limit indicators"
+      ]
+    },
+    "data_and_charts_tab": {
+      "description": "Historical analytics and plant telemetry.",
+      "elements": [
+        "Prąd chlewni (Plant Power kW/kWh) with customizable Date + Time range picker",
+        "Temperature & CO2 overlay multi-axis time series chart (Recharts)",
+        "Ventilation history (Curtains and Chimney % over time)",
+        "CSV/Excel data export button"
+      ]
+    },
+    "bottom_navigation": {
+      "description": "Fixed bottom bar on mobile with glassmorphic background.",
+      "tabs": [
+        { "id": "overview", "label": "Przegląd", "icon": "Building2" },
+        { "id": "chambers", "label": "Komory", "icon": "LayoutGrid" },
+        { "id": "data", "label": "Dane / Wykresy", "icon": "LineChart" },
+        { "id": "settings", "label": "Ustawienia", "icon": "Settings" }
+      ],
+      "test_id": "bottom-nav"
+    }
+  },
+  "interactive_states_and_testing": {
+    "data_testid_convention": "kebab-case role-based test IDs for all clickable and informational items",
+    "mandatory_hover_focus_rules": "All interactive elements must explicitly declare text and background colors for :hover and :focus (no unstyled transparent hovers).",
+    "motion_and_transitions": "transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.12s ease; no transition: all.",
+    "reduced_motion": "Wrap keyframes in @media (prefers-reduced-motion: reduce) to freeze animations."
   },
   "instructions_to_main_agent": [
-    "Ensure all code remains compatible with React JS (.js extension, no TSX syntax).",
-    "Keep styling in line with CSS variables already declared in /app/frontend/src/index.css (--bg, --card, --border, --primary, --text).",
-    "Verify that the 'Zaloguj' button triggers the existing authentication flow seamlessly.",
-    "Do NOT force a light theme; default to dark theme (#0A0A0A) matching the app shell.",
-    "Include all specified data-testids on interactive elements to satisfy test suites."
-  ]
+    "1. Respect the user's feedback: 'Cała aplikacja w tym stylu; tylko myślę że nie wszystkie komory na raz bo będzie za szeroko — na komputerze ok ale na tel słabo'. On mobile (<768px), display one chamber card at a time with a swift horizontal chamber tab bar. On desktop (>=1200px), display chambers side-by-side in a multi-column HMI grid matching the screenshot.",
+    "2. Implement the weather widget in the top status bar: check for outside temp ('temp_out' or 'temp_zewn'), rain ('rain_mm'), and wind ('wind_ms') from the controller state payload. If none are present or fields are null/undefined, safely omit them.",
+    "3. Implement instant AUTO/RĘCZNY mode toggle on each chamber card with an immediate confirmation modal or instant toast feedback ('Zmieniono tryb komory na...').",
+    "4. Retain and enhance the CSS variables system (--bg, --card, --border, --text, --muted, --primary, --primary-rgb, --accent, --on-primary) so existing client themes (green, blue, amber, forest, grass, graphite, light) remain 100% compatible. The default theme is the dark slate + luminous mint green HMI style.",
+    "5. Ensure every button, input, toggle, sensor reading, and badge has explicit 'data-testid' attributes.",
+    "6. Do not use pure transparent backgrounds on header, dropdown menus, or dialogs. Ensure backdrop-blur with minimum 80% opacity for legibility."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": {
+    "anti_ai_slop": "Avoid generic centered cards and pastel corporate SaaS gradients. Emulate real industrial SCADA / Fatek P5 hardware panel aesthetics with high tactile precision.",
+    "color_contrast": "Maintain WCAG AA APCA compliance for dark background with high-contrast text and luminous mint green / alarm red accents.",
+    "toast_component": "Use sonner for notifications with dark theme configuration."
+  }
 }

@@ -5,7 +5,7 @@ import { Divide } from "lucide-react";
 import { API } from "@/api";
 
 const VENT = ["curtain_left", "curtain_right", "chimney"];
-const FIELDS = ["temp", "setpoint", "humidity", "co2", "curtain_left", "curtain_right", "chimney", "water_lpm", "water_total_l", "power_kw", "power_kwh"];
+const FIELDS = ["temp", "setpoint", "humidity", "co2", "curtain_left", "curtain_right", "chimney", "water_lpm", "water_total_l", "power_kw", "power_kwh", "out_temp", "rain_mm", "wind_ms"];
 
 export const PlcScaleCard = ({ t }) => {
   const [s, setS] = useState(null);

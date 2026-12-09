@@ -205,7 +205,7 @@ THEMES = ("green", "light", "blue", "amber")
 
 
 class PrefsIn(BaseModel):
-    theme: Optional[str] = Field(default=None, pattern=r"^(green|light|blue|amber|red|teal|graphite|lightblue|forest|grass|sun|orange)$")
+    theme: Optional[str] = Field(default=None, pattern=r"^(slate|green|light|blue|amber|red|teal|graphite|lightblue|forest|grass|sun|orange)$")
 
 
 @router.put("/auth/preferences")

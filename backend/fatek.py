@@ -11,7 +11,8 @@ import time
 CH_TAGS = ("temp", "setpoint", "humidity", "co2", "curtain_left", "curtain_right", "chimney", "water_lpm", "water_total_l",
            "on", "heating", "mode", "manual_curtain_left", "manual_curtain_right", "manual_chimney")
 REQUIRED = ("temp", "setpoint", "humidity", "co2", "curtain_left", "curtain_right", "chimney")
-PLANT_TAGS = {"power_kw": "power_kw", "power_kwh": "power_kwh", "plant_water_lpm": "water_lpm", "plant_water_total_l": "water_total_l"}
+PLANT_TAGS = {"power_kw": "power_kw", "power_kwh": "power_kwh", "plant_water_lpm": "water_lpm", "plant_water_total_l": "water_total_l",
+              "out_temp": "out_temp", "rain_mm": "rain_mm", "wind_ms": "wind_ms"}
 SCALE_RX = re.compile(r"^(.*)_x(10|100|1000)$")
 _cache: dict = {}
 TTL_S = 60

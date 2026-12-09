@@ -11,6 +11,9 @@ import { ChamberScreen } from "@/components/ChamberScreen";
 import { DataView } from "@/components/DataView";
 import { SettingsView } from "@/components/SettingsView";
 import { BottomNav, ChamberSwitch, DevicePicker } from "@/components/BottomNav";
+import { HmiTopBar } from "@/components/HmiTopBar";
+import { HmiChambers, useWide } from "@/components/HmiChambers";
+import { LayoutCard } from "@/components/LayoutCard";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 document.documentElement.dataset.theme = localStorage.getItem("theme") || "green";
@@ -84,7 +87,13 @@ export default function App() {
 function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloadSite }) {
   const [brand, setBrand] = useState({ client_id: null, app_name: null, theme: null, logo_version: null, loaded: false });
   const canControl = ["operator", "admin", "superadmin"].includes(user.role);
-  const [view, setView] = useState("chambers");
+  const [view, setViewRaw] = useState("chambers");
+  const [layout, setLayoutRaw] = useState(() => localStorage.getItem("layout") || "hmi");
+  const setLayout = (l) => { setLayoutRaw(l); localStorage.setItem("layout", l); };
+  const [detail, setDetail] = useState(null);
+  const setView = (v) => { setViewRaw(v); setDetail(null); };
+  const hmi = layout === "hmi";
+  const wide = useWide();
   const [devices, setDevices] = useState(null);
   const [deviceId, setDeviceId] = useState(() => localStorage.getItem("device") || "");
   const [selected, setSelected] = useState(0);
@@ -204,7 +213,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
     return () => { stop = true; if (wsRef.current) wsRef.current.close(); };
   }, []);
 
-  const pickDevice = (id) => { setDeviceId(id); localStorage.setItem("device", id); setSelected(0); };
+  const pickDevice = (id) => { setDeviceId(id); localStorage.setItem("device", id); setSelected(0); setDetail(null); };
   const send = async (body) => {
     try { await axios.post(`${API}/devices/${devId}/command`, body); }
     catch (e) { toast.error(t.cmdFailed); }
@@ -217,7 +226,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
 
   return (
     <div className="app-shell">
-      <div className="mobile-wrap">
+      <div className={`mobile-wrap ${hmi && view === "chambers" && detail == null ? "hmi-wide" : ""}`}>
         <header className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
             <img src={brand.logo_version ? `${API}/clients/${brand.client_id}/logo?v=${brand.logo_version}` : siteLogoUrl(site)}
@@ -247,7 +256,11 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
           <DevicePicker devices={devices} value={devId} onChange={pickDevice} t={t} states={states} />
         )}
 
-        {view !== "overview" && <div className="panel flex items-center justify-between mb-3" data-testid="status-bar" style={{ padding: "9px 14px" }}>
+        {hmi && view !== "overview" && view !== "settings" && devices?.length > 0 && (
+          <HmiTopBar t={t} dev={dev} state={state} online={online} brokerConnected={brokerConnected} />
+        )}
+
+        {(!hmi || view === "settings") && view !== "overview" && <div className="panel flex items-center justify-between mb-3" data-testid="status-bar" style={{ padding: "9px 14px" }}>
           <span className="flex items-center gap-2" style={{ fontSize: 12 }}>
             <span className={`led ${brokerConnected ? "ok" : "warn pulse"}`} />
             {brokerConnected ? t.brokerConnected : t.brokerDisconnected}
@@ -258,8 +271,8 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
           </span>}
         </div>}
 
-        {(view === "chambers" || view === "data") && chambers.length > 0 && (
-          <ChamberSwitch chambers={chambers} selected={ch?.id} setSelected={setSelected} t={t} dev={dev} plant={state?.plant} />
+        {(view === "chambers" || view === "data") && chambers.length > 0 && !(hmi && view === "chambers" && (wide || detail != null)) && (
+          <ChamberSwitch chambers={chambers} selected={ch?.id} setSelected={setSelected} t={t} dev={dev} plant={hmi ? null : state?.plant} />
         )}
 
         {devices && devices.length === 0 && view !== "settings" ? (
@@ -275,13 +288,18 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
           ) : <div className="panel panel-pad" data-testid="no-devices" style={{ color: "var(--muted)", textAlign: "center", fontSize: 13 }}>{t.noDevices}</div>
         ) : view === "overview" && devices ? (
           <OverviewView t={t} devices={devices} states={states} onOpen={(id) => { pickDevice(id); setView("chambers"); }} />
-        ) : view === "settings" ? (
+        ) : view === "settings" ? (<>
+          <LayoutCard t={t} layout={layout} setLayout={setLayout} />
+          <div className="mb-3" />
           <SettingsView t={t} chambers={chambers} thresholds={thresholds} send={send} saveThreshold={saveThreshold}
             notifPerm={notifPerm} requestNotif={requestNotif} config={config} onConfigSaved={setConfig}
             user={user} onLogout={onLogout} canControl={canControl} dev={dev} reloadDevices={() => { loadDevices(); loadBrand(); }}
             onUserChange={onUserChange} clientTheme={brand.theme} site={site} reloadSite={reloadSite} />
-        ) : chambers.length === 0 ? (
+        </>) : chambers.length === 0 ? (
           <div className="panel panel-pad" style={{ color: "var(--muted)", textAlign: "center", fontSize: 13 }}>{dev ? t.waitingData : "…"}</div>
+        ) : view === "chambers" && hmi ? (
+          <HmiChambers t={t} chambers={chambers} ch={ch} dev={dev} canControl={canControl} send={send} setSelected={setSelected}
+            detail={detail} setDetail={setDetail} canRename={["admin", "superadmin"].includes(user.role)} onRenamed={loadDevices} />
         ) : view === "chambers" ? (
           ch && <ChamberScreen key={`${devId}-${ch.id}`} ch={ch} t={t} send={send} canControl={canControl} dev={dev}
             canRename={["admin", "superadmin"].includes(user.role)} onRenamed={loadDevices} />

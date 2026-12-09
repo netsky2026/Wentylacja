@@ -78,7 +78,7 @@ def get_object(path: str) -> bytes:
     return f.read_bytes()
 
 
-THEME_RX = r"^(green|light|blue|amber|red|teal|graphite|lightblue|forest|grass|sun|orange)$"
+THEME_RX = r"^(slate|green|light|blue|amber|red|teal|graphite|lightblue|forest|grass|sun|orange)$"
 
 client = AsyncIOMotorClient(MONGO_URL)
 db = client[DB_NAME]
@@ -228,6 +228,9 @@ class PiggerySimulator:
         power = max(0.0, 1.2 + fans * 2.5 + heat * 3.0 + random.uniform(-0.2, 0.2))
         self.plant["power_kw"] = round(power, 2)
         self.plant["power_kwh"] = round(self.plant["power_kwh"] + power / 3600.0, 3)
+        self.plant["out_temp"] = round(self.plant.get("out_temp", 8.0) + random.uniform(-0.05, 0.05), 1)
+        self.plant["rain_mm"] = 0.0
+        self.plant["wind_ms"] = round(max(0.0, self.plant.get("wind_ms", 3.0) + random.uniform(-0.3, 0.3)), 1)
         for ch in self.chambers:
             ch["water_lpm"] = round(random.uniform(0.6, 2.2), 2) if ch["on"] else 0.0
             ch["water_total_l"] = round(ch["water_total_l"] + ch["water_lpm"] / 60.0, 2)
@@ -301,7 +304,7 @@ class SimManager:
 # ============================================================
 NUM_FIELDS = ("temp", "setpoint", "humidity", "co2", "curtain_left", "curtain_right", "chimney")
 VENT_FIELDS = ("curtain_left", "curtain_right", "chimney")
-PLANT_FIELDS = ("power_kw", "power_kwh", "water_lpm", "water_total_l")
+PLANT_FIELDS = ("power_kw", "power_kwh", "water_lpm", "water_total_l", "out_temp", "rain_mm", "wind_ms")
 CH_OPT_FIELDS = ("water_lpm", "water_total_l")
 
 
@@ -328,8 +331,8 @@ def to_flag(v) -> bool:
     return bool(v) and not (isinstance(v, float) and not math.isfinite(v))
 
 
-SCALE_FIELDS = NUM_FIELDS + CH_OPT_FIELDS + ("power_kw", "power_kwh")
-PLC_SCALE: dict = {f: (10 if f in ("temp", "setpoint") else 1) for f in SCALE_FIELDS}
+SCALE_FIELDS = NUM_FIELDS + CH_OPT_FIELDS + ("power_kw", "power_kwh", "out_temp", "rain_mm", "wind_ms")
+PLC_SCALE: dict = {f: (10 if f in ("temp", "setpoint", "out_temp") else 1) for f in SCALE_FIELDS}
 PLC_INVERT: dict = {"curtain_left": True, "curtain_right": True, "chimney": True}  # True: PLC sends % closed
 
 
