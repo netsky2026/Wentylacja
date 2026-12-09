@@ -2303,7 +2303,7 @@ async def plant_power(device_id: str, start: Optional[str] = None, end: Optional
     return await power_summary(device_id, a, b)
 
 
-def split_sheet(device_id: str, s: dict) -> tuple:
+def split_rows(device_id: str, s: dict) -> list:
     c, rk, rm = s["chambers"], s["rate"], s["rate_m3"]
     out = [["Komora", "Woda m³", "Koszt wody zł", "Prąd kWh (udział)", "Koszt prądu zł", "Razem zł"]]
     for i, (w, k) in enumerate(zip(c["water_l"], c["kwh"])):
@@ -2321,15 +2321,21 @@ def split_sheet(device_id: str, s: dict) -> tuple:
                 ["(komory z chowem w tym okresie; gdy brak chowów – wszystkie komory)"]]
     if c["kwh_source"] != "daily" and c["water_source"] == "daily":
         out.append(["Woda liczona z dziennego zużycia (pełne dni) – brak odczytów licznika komór w tym okresie"])
-    return ("Podział na komory", out, {"A": 24, "B": 12, "C": 14, "D": 18, "E": 15, "F": 12})
+    return out
 
 
-def power_sheet(rows: list, summary: dict) -> tuple:
-    out = [["Czas", "Moc kW", "Licznik kWh", "Woda chlewni l/min", "Licznik wody chlewni l"]]
+def power_sheet(device_id: str, rows: list, s: dict) -> tuple:
+    """One sheet: summary, split per chamber, then every power reading sent by the PLC."""
+    out = [["Zużycie prądu w okresie kWh", s["kwh"]], ["Średnia moc kW", s["kw_avg"]], ["Maks. moc kW", s["kw_max"]],
+           ["Koszt prądu zł", s["cost"]], []]
+    out += split_rows(device_id, s)
+    step = bucket_min(datetime.fromisoformat(s["from"]), datetime.fromisoformat(s["to"]))
+    out += [[], [f"ODCZYTY ZE STEROWNIKA ({len(rows)})" + (f" – średnie {step}-minutowe" if step else "")],
+            ["Czas", "Moc kW", "Licznik kWh", "Woda chlewni l/min", "Licznik wody chlewni l"]]
     out += [[local_ts(r["ts"]), r.get("power_kw"), r.get("power_kwh"), r.get("water_lpm"), r.get("water_total_l")] for r in rows]
-    out += [[], ["Zużycie prądu w okresie kWh", summary["kwh"]], ["Średnia moc kW", summary["kw_avg"]],
-            ["Maks. moc kW", summary["kw_max"]], ["Koszt prądu zł", summary["cost"]]]
-    return ("Prąd chlewni", out, {"A": 28, "B": 12, "C": 14, "D": 18, "E": 22})
+    if not rows:
+        out.append(["Brak odczytów mocy w tym okresie – sprawdź, czy sterownik wysyła power_kw"])
+    return ("Prąd chlewni", out, {"A": 30, "B": 12, "C": 16, "D": 18, "E": 22, "F": 12})
 
 
 @api.get("/devices/{device_id}/power/xlsx")
@@ -2339,7 +2345,7 @@ async def plant_power_xlsx(device_id: str, start: Optional[str] = None, end: Opt
     a, b = await time_window(device_id, hours, start, end, None)
     rows = await plant_rows(device_id, a, b)
     summ = await power_summary(device_id, a, b, rows)
-    sheets = [split_sheet(device_id, summ), power_sheet(rows, summ)]
+    sheets = [power_sheet(device_id, rows, summ)]
     fname = f"{device_id}_prad_{a.astimezone(PL_TZ):%Y%m%d_%H%M}-{b.astimezone(PL_TZ):%Y%m%d_%H%M}.xlsx"
     return file_response(await asyncio.to_thread(xlsx_bytes, sheets, await client_logo(d["client_id"])), fname, XLSX_MIME)
 
@@ -2362,7 +2368,7 @@ async def history_xlsx(device_id: str, chamber: int, hours: int = 24, start: Opt
     fname = f"{device_id}_komora{chamber + 1}_{a.astimezone(PL_TZ):%Y%m%d_%H%M}-{b.astimezone(PL_TZ):%Y%m%d_%H%M}.xlsx"
     summ = await power_summary(device_id, a, b, prow)
     sheets = [(title, rows, {"A": 20, "B": 15, "C": 14, "D": 10, "E": 18, "F": 18, "G": 13, "H": 18, "I": 22}),
-              split_sheet(device_id, summ), power_sheet(prow, summ)]
+              power_sheet(device_id, prow, summ)]
     return file_response(await asyncio.to_thread(xlsx_bytes, sheets, await client_logo(d["client_id"])), fname, XLSX_MIME)
 
 
