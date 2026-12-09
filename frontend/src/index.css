@@ -368,9 +368,9 @@ input[type=checkbox] { accent-color: var(--primary); }
   color-scheme: dark;
 }
 .mobile-wrap.hmi-wide { max-width: 560px; }
-@media (min-width: 1024px) { .mobile-wrap.hmi-wide { max-width: 1480px; } }
+@media (min-width: 760px) { .mobile-wrap.hmi-wide { max-width: 1480px; } }
 .hmi-grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
-@media (min-width: 1024px) { .hmi-grid { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); } }
+@media (min-width: 760px) { .hmi-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); } }
 .hmi-card { padding: 18px; display: flex; flex-direction: column; gap: 14px; border-radius: 16px; }
 .hmi-card.hmi-alarm { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 22px rgba(248,81,73,0.18); }
 .hmi-label { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }

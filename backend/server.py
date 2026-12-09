@@ -800,6 +800,37 @@ async def alarm_close(device_id: str, chamber: Optional[int], kind: str):
     await broadcast({"type": "alarms_changed", "device_id": device_id}, DEVICES[device_id]["client_id"])
 
 
+async def escalate_alarms():
+    """Unacknowledged alarm: every delay_min the next phone on the farm's escalation list gets an SMS."""
+    now = datetime.now(timezone.utc)
+    async for a in db.alarms.find({"end": None, "ack_at": None}):
+        cfg = (await db.alarm_settings.find_one({"_id": a["client_id"]}) or {}).get("escalation") or {}
+        phones, delay = cfg.get("phones") or [], cfg.get("delay_min", 15)
+        if not cfg.get("enabled") or not phones or a["device_id"] not in DEVICES:
+            continue
+        sent = len(a.get("escalations", []))
+        due = int((now - datetime.fromisoformat(a["start"])).total_seconds() // (delay * 60))
+        if sent >= len(phones) or due <= sent:
+            continue
+        to = phones[sent]
+        where = "sterownik" if a["chamber"] is None else ch_name(a["device_id"], a["chamber"])
+        text = f"ALARM niepotwierdzony {due * delay} min: {dev_label(a['device_id'])} – {where}: {a['reason']}. Potwierdź w aplikacji."
+        status, err = "not_configured", None
+        if cfg.get("sms_token_enc") and cfg.get("sms_sender"):
+            try:
+                await asyncio.to_thread(notify.send_sms, to, text, decrypt_secret(cfg["sms_token_enc"]), cfg["sms_sender"])
+                status = "sent"
+            except Exception as e:
+                status, err = "failed", str(e)[:200]
+        elif notify.sms_configured():
+            status, err = await asyncio.to_thread(notify.deliver, "sms", to, "", text)
+        await db.alarms.update_one({"_id": a["_id"]}, {"$push": {"escalations": {"to": to, "at": now_iso(), "status": status, "error": err}}})
+        await db.alarm_notifications.insert_one({"client_id": a["client_id"], "channel": "sms", "to": to, "subject": "eskalacja",
+                                                 "status": status, "error": err, "ts": now_iso()})
+        mock = " (SMS nieskonfigurowany – tylko wpis w dzienniku)" if status == "not_configured" else ""
+        await log_event("warning", f"Eskalacja alarmu → {to} ({status}){mock}: {text}", {"user": "system"}, a["device_id"])
+
+
 async def track_chamber_alarms(device_id: str, ch: dict):
     for kind in ("temp", "co2", "humidity"):
         if ch.get(f"{kind}_alarm"):
@@ -835,7 +866,14 @@ async def alarm_notifier():
     doc = await db.alarm_state.find_one({"_id": "main"}) or {}
     alarm_active.update({k: v for k, v in doc.get("active", {}).items() if ":" in k})
     OPEN_ALARMS.update([(a["device_id"], a["chamber"], a["kind"]) async for a in db.alarms.find({"end": None})])
+    tick = 0
     while True:
+        tick += 1
+        if tick % 6 == 0:
+            try:
+                await escalate_alarms()
+            except Exception as e:
+                logger.warning("escalation failed: %s", e)
         await asyncio.sleep(5)
         now = time.time()
         try:
@@ -2532,6 +2570,89 @@ async def put_alarm_settings(body: AlarmSettingsIn, client_id: Optional[str] = N
     await log_event("info", f"Powiadomienia o alarmach {'WŁ.' if body.enabled else 'WYŁ.'}, odbiorcy: {len(recs)}",
                     {"user": user["email"]}, client_id=cid)
     return await get_alarm_settings(cid, user)
+
+
+class EscalationIn(BaseModel):
+    enabled: bool = False
+    delay_min: int = Field(default=15, ge=5, le=60)
+    phones: List[str] = Field(default_factory=list, max_length=10)
+    sms_sender: Optional[str] = Field(default=None, max_length=11)
+    sms_token: Optional[str] = Field(default=None, max_length=200)  # None = keep, "" = remove
+
+
+def escalation_out(cfg: dict) -> dict:
+    return {"enabled": cfg.get("enabled", False), "delay_min": cfg.get("delay_min", 15), "phones": cfg.get("phones", []),
+            "sms_sender": cfg.get("sms_sender") or "", "sms_token_set": bool(cfg.get("sms_token_enc")),
+            "global_sms": notify.sms_configured()}
+
+
+@api.get("/alarm-escalation")
+async def get_escalation(client_id: Optional[str] = None, user: dict = Depends(require("admin"))):
+    cid = client_scope(user, client_id)
+    return escalation_out((await db.alarm_settings.find_one({"_id": cid}) or {}).get("escalation") or {})
+
+
+@api.put("/alarm-escalation")
+async def put_escalation(body: EscalationIn, client_id: Optional[str] = None, user: dict = Depends(require("admin"))):
+    cid = client_scope(user, client_id)
+    cur = (await db.alarm_settings.find_one({"_id": cid}) or {}).get("escalation") or {}
+    phones = []
+    for ph in body.phones:
+        v = re.sub(r"[\s-]", "", ph)
+        if not re.match(PHONE_RX, v):
+            raise HTTPException(422, f"Niepoprawny numer: {ph}")
+        if v not in phones:
+            phones.append(v)
+    sender = (body.sms_sender or "").strip()
+    if sender and not re.match(r"^[A-Za-z0-9 .-]{1,11}$", sender):
+        raise HTTPException(422, "Nazwa nadawcy: do 11 liter/cyfr")
+    new = {"enabled": body.enabled, "delay_min": body.delay_min, "phones": phones, "sms_sender": sender,
+           "sms_token_enc": cur.get("sms_token_enc") if body.sms_token is None else (encrypt_secret(body.sms_token.strip()) if body.sms_token.strip() else None)}
+    await db.alarm_settings.update_one({"_id": cid}, {"$set": {"escalation": new}}, upsert=True)
+    await log_event("info", f"Eskalacja SMS {'WŁ.' if body.enabled else 'WYŁ.'}: {len(phones)} os., co {body.delay_min} min",
+                    {"user": user["email"]}, client_id=cid)
+    return escalation_out(new)
+
+
+@api.get("/alarms/xlsx")
+async def alarms_xlsx(device_id: str, start: str, end: str, chamber: Optional[int] = None, kind: Optional[str] = None,
+                      user: dict = Depends(require("viewer"))):
+    d = device_or_404(user, device_id)
+    a, b = await time_window(device_id, 24, start, end, None)
+    q: dict = {"device_id": device_id, "start": {"$gte": a.isoformat(), "$lte": b.isoformat()}}
+    if chamber is not None:
+        q["chamber"] = chamber
+    if kind:
+        q["kind"] = kind
+    kinds = {"temp": "Temperatura", "co2": "CO₂", "humidity": "Wilgotność", "offline": "Brak połączenia"}
+    rows = [["Początek", "Koniec", "Czas trwania min", "Komora", "Rodzaj", "Opis", "Potwierdził", "Potwierdzono", "Eskalacja SMS"]]
+    async for x in db.alarms.find(q).sort("start", 1):
+        dur = round(((datetime.fromisoformat(x["end"]) if x.get("end") else datetime.now(timezone.utc)) - datetime.fromisoformat(x["start"])).total_seconds() / 60)
+        esc = ", ".join(f"{e['to']} ({e['status']})" for e in x.get("escalations", []))
+        rows.append([local_ts(x["start"]), local_ts(x["end"]) if x.get("end") else "trwa", dur,
+                     "sterownik" if x["chamber"] is None else ch_name(device_id, x["chamber"]), kinds.get(x["kind"], x["kind"]),
+                     x.get("reason"), x.get("ack_by"), local_ts(x["ack_at"]) if x.get("ack_at") else None, esc or None])
+    fname = f"{device_id}_alarmy_{a.astimezone(PL_TZ):%Y%m%d}-{b.astimezone(PL_TZ):%Y%m%d}.xlsx"
+    sheet = ("Alarmy", rows, {"A": 20, "B": 20, "C": 12, "D": 18, "E": 16, "F": 40, "G": 18, "H": 20, "I": 30})
+    return file_response(await asyncio.to_thread(xlsx_bytes, [sheet], await client_logo(d["client_id"])), fname, XLSX_MIME)
+
+
+@api.post("/devices/{device_id}/thresholds-copy/{chamber}")
+async def copy_thresholds(device_id: str, chamber: int, user: dict = Depends(require("operator"))):
+    d = device_or_404(user, device_id)
+    if not 0 <= chamber < d["chambers"]:
+        raise HTTPException(404, "unknown chamber")
+    th = dict(th_for(device_id, chamber))
+    for i in range(d["chambers"]):
+        THRESHOLDS[(device_id, i)] = dict(th)
+        await db.device_thresholds.update_one({"device_id": device_id, "chamber": i}, {"$set": th}, upsert=True)
+    await log_event("info", f"{d['name']}: progi z {ch_name(device_id, chamber)} skopiowane na wszystkie komory", {"user": user["email"]}, device_id)
+    st = gateway.states.get(device_id)
+    if st:
+        prev = copy.deepcopy(st)
+        annotate(device_id, st)
+        gateway.detect_alarms(device_id, prev, st)
+    return {"ok": True, "thresholds": th}
 
 
 @api.post("/alarm-settings/test")

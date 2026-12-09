@@ -3,6 +3,9 @@ import axios from "axios";
 import { toast } from "sonner";
 import { BellRing, CheckCircle2, Check } from "lucide-react";
 import { API, chName } from "@/api";
+import { TimeRange } from "@/components/TimeRange";
+import { DownloadLink } from "@/components/DownloadLink";
+import { FileSpreadsheet } from "lucide-react";
 
 const dt = (ts) => new Date(ts).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const dur = (a, b) => {
@@ -32,6 +35,10 @@ export default function AlarmsView({ t, dev, canAck, tick }) {
   const [data, setData] = useState({ active: [], history: [] });
   const [chamber, setChamber] = useState("");
   const [kind, setKind] = useState("");
+  const [range, setRange] = useState(() => {
+    const d = (x) => x.toLocaleString("sv-SE", { timeZone: "Europe/Warsaw" }).slice(0, 10);
+    return { from: `${d(new Date(Date.now() - 30 * 864e5))}T00:00`, to: `${d(new Date())}T23:59` };
+  });
   const load = useCallback(async () => {
     if (!dev) return;
     const q = new URLSearchParams({ device_id: dev.device_id, days: 30, ...(chamber !== "" && { chamber }), ...(kind && { kind }) });
@@ -60,6 +67,13 @@ export default function AlarmsView({ t, dev, canAck, tick }) {
           <BellRing size={16} style={{ color: data.active.length ? "var(--accent)" : "var(--primary)" }} /> {t.alarmActive} ({data.active.length})</div>
         {data.active.length ? <div className="space-y-2">{data.active.map((a) => <AlarmRow key={a.id} a={a} t={t} dev={dev} canAck={canAck} onAck={ack} active />)}</div>
           : <div style={{ fontSize: 13, color: "var(--primary)" }} data-testid="alarms-none">{t.alarmNone}</div>}
+      </div>
+      <div className="panel panel-pad" data-testid="alarms-export">
+        <div className="font-head mb-2" style={{ fontSize: 15, fontWeight: 600 }}>{t.alarmExport}</div>
+        <TimeRange value={range} onChange={setRange} testid="alarms-range" />
+        <DownloadLink className="action-btn" data-testid="alarms-xlsx" style={{ width: "100%", padding: 10, marginTop: 8, fontSize: 13, textDecoration: "none", justifyContent: "center" }}
+          href={`${API}/alarms/xlsx?device_id=${dev.device_id}&start=${range.from}&end=${range.to}${chamber !== "" ? `&chamber=${chamber}` : ""}${kind ? `&kind=${kind}` : ""}`}>
+          <FileSpreadsheet size={15} /> {t.rangeExcel}</DownloadLink>
       </div>
       <div className="panel panel-pad" data-testid="alarms-history">
         <div className="font-head mb-3" style={{ fontSize: 15, fontWeight: 600 }}>{t.alarmHistory} ({data.history.length})</div>

@@ -43,9 +43,9 @@ def send_email(to: str, subject: str, body: str, attachments: tuple = (), html: 
         smtp.send_message(msg)
 
 
-def send_sms(to: str, text: str):
-    r = requests.post(SMSAPI_URL, headers={"Authorization": f"Bearer {os.environ['SMSAPI_TOKEN']}"}, timeout=(5, 20),
-                      data={"to": to.lstrip("+"), "from": os.environ["SMSAPI_FROM"], "message": text[:670],
+def send_sms(to: str, text: str, token: str = None, sender: str = None):
+    r = requests.post(SMSAPI_URL, headers={"Authorization": f"Bearer {token or os.environ['SMSAPI_TOKEN']}"}, timeout=(5, 20),
+                      data={"to": to.lstrip("+"), "from": sender or os.environ["SMSAPI_FROM"], "message": text[:670],
                             "encoding": "utf-8", "format": "json"})
     payload = r.json()
     if r.status_code != 200 or payload.get("error"):

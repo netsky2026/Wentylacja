@@ -149,6 +149,11 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
     loadThresholds();
   }, [devId, loadThresholds]);
 
+  const copyThreshold = useCallback(async (chamber) => {
+    await axios.post(`${API}/devices/${devId}/thresholds-copy/${chamber}`);
+    loadThresholds();
+  }, [devId, loadThresholds]);
+
   const requestNotif = useCallback(async () => {
     if (typeof Notification === "undefined") return;
     setNotifPerm(await Notification.requestPermission());
@@ -299,7 +304,7 @@ function Dashboard({ t, lang, setLang, user, onLogout, onUserChange, site, reloa
         ) : view === "settings" ? (<>
           <LayoutCard t={t} layout={layout} setLayout={setLayout} />
           <div className="mb-3" />
-          <SettingsView t={t} chambers={chambers} thresholds={thresholds} send={send} saveThreshold={saveThreshold}
+          <SettingsView t={t} chambers={chambers} thresholds={thresholds} send={send} saveThreshold={saveThreshold} copyThreshold={copyThreshold}
             notifPerm={notifPerm} requestNotif={requestNotif} config={config} onConfigSaved={setConfig}
             user={user} onLogout={onLogout} canControl={canControl} dev={dev} reloadDevices={() => { loadDevices(); loadBrand(); }}
             onUserChange={onUserChange} clientTheme={brand.theme} site={site} reloadSite={reloadSite} />

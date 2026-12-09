@@ -4,7 +4,7 @@ import { HmiChamberCard } from "@/components/HmiChamberCard";
 import { ChamberScreen } from "@/components/ChamberScreen";
 
 const useWide = () => {
-  const q = "(min-width: 1024px)";
+  const q = "(min-width: 760px)";
   const [wide, setWide] = useState(() => window.matchMedia(q).matches);
   useEffect(() => {
     const m = window.matchMedia(q);

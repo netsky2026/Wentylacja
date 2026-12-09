@@ -4,18 +4,20 @@ import { BrokerForm } from "@/components/BrokerForm";
 import { InstallCard } from "@/components/InstallCard";
 import { AccountCard, UsersCard } from "@/components/AccountCards";
 import { AlarmRecipientsCard } from "@/components/AlarmRecipientsCard";
+import { EscalationCard } from "@/components/EscalationCard";
 import { AutoReturnCard } from "@/components/AutoReturnCard";
 import { MonthlyReportCard } from "@/components/MonthlyReportCard";
 import { RatesCard } from "@/components/RatesCard";
 import { ClientContactCard } from "@/components/ClientContactCard";
 import { FleetCard } from "@/components/FleetCard";
 import { ChamberNameEdit } from "@/components/ChamberNameEdit";
+import { chName } from "@/api";
 import { SiteCard } from "@/components/SiteCard";
 import { PlcScaleCard } from "@/components/PlcScaleCard";
 import { AccessCard } from "@/components/AccessCard";
-import { Minus, Plus, Bell, BellOff, Check } from "lucide-react";
+import { Minus, Plus, Bell, BellOff, Check, Copy } from "lucide-react";
 
-const ChamberSettings = ({ ch, th, t, send, saveThreshold, dev, canRename, onRenamed }) => {
+const ChamberSettings = ({ ch, th, t, send, saveThreshold, copyThreshold, dev, canRename, onRenamed, chambers }) => {
   const [f, setF] = useState({ temp_min: "", temp_max: "", co2_max: "", hum_max: "" });
   const [saved, setSaved] = useState(false);
   useEffect(() => { if (th) setF(Object.fromEntries(Object.keys(f).map((k) => [k, th[k] == null ? "" : String(th[k])]))); }, [th]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,12 +63,17 @@ const ChamberSettings = ({ ch, th, t, send, saveThreshold, dev, canRename, onRen
       <button className="action-btn" data-testid={`threshold-${ch.id}-save`} onClick={save} style={{ width: "100%", padding: 10 }}>
         {saved ? <><Check size={15} /> {t.saved}</> : t.save}
       </button>
+      {chambers > 1 && <button className="action-btn" data-testid={`threshold-${ch.id}-copy`} style={{ width: "100%", padding: 8, marginTop: 6, fontSize: 12 }}
+        onClick={async () => {
+          if (!window.confirm(t.thCopyConfirm.replace("{c}", chName(t, dev, ch.id)))) return;
+          try { await copyThreshold(ch.id); toast.success(t.thCopied); } catch (e) { toast.error(t.saveFailed); }
+        }}><Copy size={13} /> {t.thCopy}</button>}
     </div>
   );
 };
 
 
-export const SettingsView = ({ t, chambers, thresholds, send, saveThreshold, notifPerm, requestNotif, config, onConfigSaved,
+export const SettingsView = ({ t, chambers, thresholds, send, saveThreshold, copyThreshold, notifPerm, requestNotif, config, onConfigSaved,
   user, onLogout, canControl, dev, reloadDevices, onUserChange, clientTheme, site, reloadSite }) => {
   const isAdmin = user.role === "admin" || user.role === "superadmin";
   const clientId = dev?.client_id;
@@ -78,7 +85,7 @@ export const SettingsView = ({ t, chambers, thresholds, send, saveThreshold, not
       {canControl && dev && chambers.length > 0 && <>
         <div className="font-head" style={{ fontSize: 13, color: "var(--muted)" }}>{t.thresholds} / {t.setpoint} · {dev.client_name} · {dev.name}</div>
         {chambers.map((ch) => (
-          <ChamberSettings key={`${dev.device_id}-${ch.id}`} ch={ch} t={t} send={send} saveThreshold={saveThreshold} dev={dev} canRename={isAdmin} onRenamed={reloadDevices}
+          <ChamberSettings key={`${dev.device_id}-${ch.id}`} ch={ch} t={t} send={send} saveThreshold={saveThreshold} copyThreshold={copyThreshold} chambers={chambers.length} dev={dev} canRename={isAdmin} onRenamed={reloadDevices}
             th={thresholds.find((x) => x.chamber === ch.id)} />
         ))}
       </>}
@@ -99,6 +106,7 @@ export const SettingsView = ({ t, chambers, thresholds, send, saveThreshold, not
         <RatesCard key={`p-${clientId}`} t={t} clientId={clientId} clientName={dev?.client_name} />
         <MonthlyReportCard key={`m-${clientId}`} t={t} clientId={clientId} clientName={dev?.client_name} />
         <AlarmRecipientsCard key={`a-${clientId}`} t={t} clientId={clientId} clientName={dev?.client_name} />
+        <EscalationCard key={`e-${clientId}`} t={t} clientId={clientId} />
         <UsersCard key={`u-${clientId}`} t={t} me={user} clientId={clientId} clientName={dev?.client_name} />
       </>}
       {user.role === "superadmin" && <>
